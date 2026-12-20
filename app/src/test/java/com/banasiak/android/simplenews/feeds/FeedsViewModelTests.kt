@@ -8,11 +8,13 @@ import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.FetchError
 import com.banasiak.android.simplenews.data.FetchState
 import com.banasiak.android.simplenews.data.RemovedFeed
+import com.banasiak.android.simplenews.feed.SiteFeed
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,6 +126,69 @@ class FeedsViewModelTests {
       vm.postAction(FeedsAction.EditFolder("news"))
       vm.postAction(FeedsAction.ConfirmAddress)
       vm.stateFlow.value.addressForm shouldBeEqualTo AddressForm(address = "a.com", folder = "News", error = AddressError.NOT_A_FEED)
+    }
+
+  @Test
+  fun `a website with several feeds lets the user choose one`() =
+    runTest {
+      val news = SiteFeed("https://a.com/news", "News")
+      val sport = SiteFeed("https://a.com/sport", "Sport")
+      coEvery { repository.add("a.com", null) } returns AddressResult.Choose(listOf(news, sport))
+      coEvery { repository.add(sport.url, null) } returns AddressResult.Saved("Sport")
+      val vm = viewModel()
+      vm.postAction(FeedsAction.TapAddFeed)
+      vm.postAction(FeedsAction.EditAddress("a.com"))
+      vm.postAction(FeedsAction.ConfirmAddress)
+      vm.stateFlow.value.addressForm shouldBeEqualTo AddressForm(address = "a.com", choices = listOf(news, sport), chosen = news)
+      vm.postAction(FeedsAction.ChooseFeed(sport))
+      vm.postAction(FeedsAction.ConfirmAddress)
+      vm.stateFlow.value.addressForm shouldBeEqualTo null
+      coVerify { repository.add(sport.url, null) }
+    }
+
+  @Test
+  fun `a shared address is looked up, and added only when the user says so`() =
+    runTest {
+      val found = CompletableDeferred<AddressResult>()
+      val feeds = listOf(SiteFeed("https://a.com/1", "1"), SiteFeed("https://a.com/2", "2"))
+      coEvery { repository.find("https://a.com/") } coAnswers { found.await() }
+      val vm = viewModel()
+      vm.postAction(FeedsAction.ShareAddress("https://a.com/"))
+      vm.stateFlow.value.addressForm shouldBeEqualTo AddressForm(address = "https://a.com/", lookingUp = true)
+      vm.postAction(FeedsAction.EditFolder("News"))
+      found.complete(AddressResult.Choose(feeds))
+      vm.stateFlow.value.addressForm shouldBeEqualTo
+        AddressForm(address = "https://a.com/", folder = "News", choices = feeds, chosen = feeds.first())
+      coVerify(exactly = 0) { repository.add(any(), any()) }
+    }
+
+  @Test
+  fun `adding or editing a shared address stops the lookup`() =
+    runTest {
+      val found = CompletableDeferred<AddressResult>()
+      coEvery { repository.find(any()) } coAnswers { found.await() }
+      coEvery { repository.add("https://a.com/", null) } returns AddressResult.Saved("A")
+      val vm = viewModel()
+      vm.postAction(FeedsAction.ShareAddress("https://a.com/"))
+      vm.postAction(FeedsAction.ConfirmAddress)
+      vm.stateFlow.value.addressForm shouldBeEqualTo null
+      vm.postAction(FeedsAction.ShareAddress("https://a.com/"))
+      vm.postAction(FeedsAction.EditAddress("b.com"))
+      found.complete(AddressResult.Duplicate)
+      vm.stateFlow.value.addressForm shouldBeEqualTo AddressForm(address = "b.com")
+    }
+
+  @Test
+  fun `editing the address clears the feeds to choose from`() =
+    runTest {
+      coEvery { repository.add("a.com", null) } returns
+        AddressResult.Choose(listOf(SiteFeed("https://a.com/1", "1"), SiteFeed("https://a.com/2", "2")))
+      val vm = viewModel()
+      vm.postAction(FeedsAction.TapAddFeed)
+      vm.postAction(FeedsAction.EditAddress("a.com"))
+      vm.postAction(FeedsAction.ConfirmAddress)
+      vm.postAction(FeedsAction.EditAddress("b.com"))
+      vm.stateFlow.value.addressForm shouldBeEqualTo AddressForm(address = "b.com")
     }
 
   @Test

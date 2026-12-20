@@ -42,6 +42,10 @@ class the ViewModels and the worker use to reach feeds and articles.
   the main thread. The unit tests' server speaks HTTP/1.1 and never showed it.
 - **Links in a feed are untrusted.** `resolveWebUrl` lets through only `http` and `https`, so a feed
   can't open another app with a scheme such as `intent:`.
+- **Any app can share a link to `AddFeedActivity`.** The link is looked up right away, to list the
+  site's feeds, but nothing is saved until the user taps Add. The owner accepted that another app
+  can make the phone request an HTTPS address this way. A typed address isn't looked up until Add,
+  since a half-typed one can be a different site.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.

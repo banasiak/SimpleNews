@@ -4,6 +4,7 @@ import com.banasiak.android.simplenews.articleDatabase
 import com.banasiak.android.simplenews.feed.FeedFetcher
 import com.banasiak.android.simplenews.feed.FetchResult
 import com.banasiak.android.simplenews.feed.RssFeedParser
+import com.banasiak.android.simplenews.feed.SiteFeed
 import com.banasiak.android.simplenews.feedDatabase
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -65,6 +66,27 @@ class FeedRepositoryTests {
       coEvery { fetcher.fetch("https://example.com/feed") } returns success(rss())
       repository.add("example.com", null) shouldBeEqualTo AddressResult.Saved("Example")
       repository.allFeeds().single().url shouldBeEqualTo "https://example.com/feed"
+    }
+
+  @Test
+  fun `looking for a feed saves nothing`() =
+    runTest {
+      coEvery { fetcher.fetch("https://example.com/feed") } returns success(rss("2026-12-19T10:00:00Z"))
+      repository.find("example.com/feed") shouldBeEqualTo AddressResult.Found
+      repository.allFeeds() shouldBeEqualTo emptyList()
+      shown() shouldBeEqualTo emptyList()
+      repository.add("example.com/feed", null)
+      repository.find("example.com/feed") shouldBeEqualTo AddressResult.Duplicate
+    }
+
+  @Test
+  fun `a website with several feeds offers them, and adds nothing`() =
+    runTest {
+      val links = listOf("a", "b").joinToString("") { "<link rel='alternate' type='application/rss+xml' title='$it' href='/$it'>" }
+      coEvery { fetcher.fetch("https://example.com/") } returns success("<html><head>$links</head></html>", "https://example.com/")
+      repository.add("example.com", null) shouldBeEqualTo
+        AddressResult.Choose(listOf(SiteFeed("https://example.com/a", "a"), SiteFeed("https://example.com/b", "b")))
+      repository.allFeeds() shouldBeEqualTo emptyList()
     }
 
   @Test
@@ -296,8 +318,7 @@ class FeedRepositoryTests {
       coEvery { fetcher.fetch("https://site.com/") } returns success("<p>no icons", "https://site.com/")
       repository.refresh()
       repository.refreshLogos()
-      repository.fetchStates.first().values.map { it.logo } shouldBeEqualTo
-        listOf("https://a.com/real.png", "https://site.com/favicon.ico")
+      repository.fetchStates.first().values.map { it.logo } shouldBeEqualTo listOf("https://a.com/real.png", "https://site.com/favicon.ico")
     }
 
   @Test

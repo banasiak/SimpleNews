@@ -39,9 +39,43 @@ class WebUrlTests {
   }
 
   @Test
+  fun `finds the address in shared text`() {
+    listOf(
+      "https://example.com/news",
+      "http://example.com/news",
+      "  example.com/news ",
+      "A headline: with a colon https://example.com/news",
+      "\"A quote\"\nhttps://example.com/news\nSent from my phone https://other.com",
+      "Read this (https://example.com/news).",
+      "HTTPS://example.com/news"
+    ).forEach { sharedAddress(it) shouldBeEqualTo "https://example.com/news" }
+  }
+
+  @Test
+  fun `shared text without a web address gives nothing`() {
+    listOf(
+      null,
+      "",
+      "just some words",
+      "javascript:alert(1)",
+      "intent://x#Intent;end",
+      "content://com.example/1",
+      "https://",
+      "x ".repeat(20_000)
+    )
+      .forEach { sharedAddress(it) shouldBeEqualTo null }
+  }
+
+  @Test
   fun `a scheme counts only at the start, and feed is a web address`() {
     httpsUrlOrNull("example.com/rss?url=https://other.com/feed") shouldBeEqualTo "https://example.com/rss?url=https://other.com/feed"
     httpsUrlOrNull("feed://example.com/rss") shouldBeEqualTo "https://example.com/rss"
     httpsUrlOrNull("feed:https://example.com/rss") shouldBeEqualTo "https://example.com/rss"
+  }
+
+  @Test
+  fun `a shared address keeps its own brackets`() {
+    val address = "https://en.wikipedia.org/wiki/Feed_(disambiguation)"
+    listOf(address, "See ($address).", "$address,").forEach { sharedAddress(it) shouldBeEqualTo address }
   }
 }

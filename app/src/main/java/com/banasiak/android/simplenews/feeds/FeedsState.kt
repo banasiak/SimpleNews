@@ -2,6 +2,7 @@ package com.banasiak.android.simplenews.feeds
 
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FetchError
+import com.banasiak.android.simplenews.feed.SiteFeed
 
 data class FeedsState(
   val loading: Boolean = true,
@@ -43,6 +44,11 @@ data class AddressForm(
   val address: String = "",
   val folder: String? = null,
   val checking: Boolean = false,
+  // looking for a shared address's feeds, before the user adds one
+  val lookingUp: Boolean = false,
+  // the feeds that the web page at the address links to, if there's more than one
+  val choices: List<SiteFeed> = emptyList(),
+  val chosen: SiteFeed? = null,
   val error: AddressError? = null
 ) {
   val canSave: Boolean get() = address.isNotBlank() && !checking
@@ -69,7 +75,11 @@ sealed class FeedsAction {
 
   data class TapChangeAddress(val feed: Feed) : FeedsAction()
 
+  data class ShareAddress(val address: String) : FeedsAction()
+
   data class EditAddress(val address: String) : FeedsAction()
+
+  data class ChooseFeed(val feed: SiteFeed) : FeedsAction()
 
   data class EditFolder(val folder: String?) : FeedsAction()
 

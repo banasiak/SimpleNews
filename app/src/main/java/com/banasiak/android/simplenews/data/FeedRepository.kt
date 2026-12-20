@@ -7,6 +7,7 @@ import com.banasiak.android.simplenews.feed.FeedFetcher
 import com.banasiak.android.simplenews.feed.FeedParser
 import com.banasiak.android.simplenews.feed.FetchResult
 import com.banasiak.android.simplenews.feed.ParsedFeed
+import com.banasiak.android.simplenews.feed.SiteFeed
 import com.banasiak.android.simplenews.feed.parseSitePage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -32,9 +33,15 @@ import javax.inject.Singleton
 sealed class AddressResult {
   data class Saved(val title: String) : AddressResult()
 
+  /** There's a feed to add, and nothing was saved. */
+  data object Found : AddressResult()
+
   data object Duplicate : AddressResult()
 
   data object InvalidUrl : AddressResult()
+
+  /** The address is a web page that links to these feeds, so the user has to choose one. */
+  data class Choose(val feeds: List<SiteFeed>) : AddressResult()
 
   data class Failed(val error: FetchError) : AddressResult()
 }
@@ -178,9 +185,17 @@ class FeedRepository @Inject constructor(
     }
   }
 
+  /** Returns what [add] would find at [address], without saving anything. */
+  suspend fun find(address: String): AddressResult =
+    withContext(dispatcher) {
+      check(address, feedId = null) { found, _ ->
+        if (feedDao.byUrl(found.url) == null) AddressResult.Found else AddressResult.Duplicate
+      }
+    }
+
   /**
-   * Subscribes to the feed at [address], or to the first feed that the web page there links to, and
-   * puts it in [folder].
+   * Subscribes to the feed at [address], or to the feed that the web page there links to, and puts it
+   * in [folder]. Adds nothing if the page links to several.
    */
   suspend fun add(address: String, folder: String?): AddressResult =
     withContext(dispatcher) {
@@ -194,7 +209,7 @@ class FeedRepository @Inject constructor(
     }
 
   /**
-   * Points [feed] at [address], or at the first feed that the web page there links to. It keeps its
+   * Points [feed] at [address], or at the feed that the web page there links to. It keeps its
    * name, its folder and the read marks of the articles that the new address also serves. Nothing
    * changes unless there's a feed at the new address.
    */
@@ -233,7 +248,9 @@ class FeedRepository @Inject constructor(
       }
     parser.parse(first.text, first.url, since)?.let { return save(Found(url, first, it), since) }
 
-    val linked = parseSitePage(first.text, first.url).feedUrls.firstOrNull() ?: return AddressResult.Failed(FetchError.NOT_A_FEED)
+    val feeds = parseSitePage(first.text, first.url).feeds
+    if (feeds.size > 1) return AddressResult.Choose(feeds)
+    val linked = feeds.firstOrNull()?.url ?: return AddressResult.Failed(FetchError.NOT_A_FEED)
     return when (val result = fetcher.fetch(linked)) {
       is FetchResult.Success -> {
         parser.parse(result.text, result.url, since)?.let { save(Found(linked, result, it), since) }

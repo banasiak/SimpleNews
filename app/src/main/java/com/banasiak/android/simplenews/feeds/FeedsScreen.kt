@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -509,7 +510,7 @@ private fun NewFolderField(enabled: Boolean, onSave: (String) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddSheet(form: AddressForm, folders: List<String>, postAction: (FeedsAction) -> Unit) {
+internal fun AddSheet(form: AddressForm, folders: List<String>, postAction: (FeedsAction) -> Unit) {
   val keyboard = LocalSoftwareKeyboardController.current
   ModalBottomSheet(
     onDismissRequest = { postAction(FeedsAction.CancelAddress) },
@@ -521,7 +522,9 @@ private fun AddSheet(form: AddressForm, folders: List<String>, postAction: (Feed
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(bottom = Dimen.medium).semantics { heading() }
       )
-      AddressField(form, stringResource(R.string.feed_address), postAction)
+      // an address that came from another app is ready to add, so the keyboard would only be in the way
+      AddressField(form, stringResource(R.string.feed_address), postAction, focused = remember { form.address.isEmpty() })
+      FeedChoices(form, postAction)
       Text(
         text = stringResource(R.string.folder),
         style = MaterialTheme.typography.titleSmall,
@@ -551,7 +554,12 @@ private fun AddressDialog(form: AddressForm, postAction: (FeedsAction) -> Unit) 
   AlertDialog(
     onDismissRequest = { postAction(FeedsAction.CancelAddress) },
     title = { Text(stringResource(R.string.change_address)) },
-    text = { AddressField(form, stringResource(R.string.address), postAction) },
+    text = {
+      Column(Modifier.verticalScroll(rememberScrollState())) {
+        AddressField(form, stringResource(R.string.address), postAction)
+        FeedChoices(form, postAction)
+      }
+    },
     confirmButton = {
       TextButton(onClick = { postAction(FeedsAction.ConfirmAddress) }, enabled = form.canSave) { Text(stringResource(R.string.save)) }
     },
@@ -562,9 +570,9 @@ private fun AddressDialog(form: AddressForm, postAction: (FeedsAction) -> Unit) 
 }
 
 @Composable
-private fun AddressField(form: AddressForm, label: String, postAction: (FeedsAction) -> Unit) {
+private fun AddressField(form: AddressForm, label: String, postAction: (FeedsAction) -> Unit, focused: Boolean = true) {
   val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { focus.requestFocus() }
+  LaunchedEffect(Unit) { if (focused) focus.requestFocus() }
   OutlinedTextField(
     value = form.address,
     onValueChange = { postAction(FeedsAction.EditAddress(it)) },
@@ -573,7 +581,7 @@ private fun AddressField(form: AddressForm, label: String, postAction: (FeedsAct
     readOnly = form.checking,
     isError = form.error != null,
     supportingText = form.error?.let { { Text(stringResource(it.message())) } },
-    trailingIcon = if (form.checking) ({ CircularProgressIndicator(Modifier.size(Dimen.large)) }) else null,
+    trailingIcon = if (form.checking || form.lookingUp) ({ CircularProgressIndicator(Modifier.size(Dimen.large)) }) else null,
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
     keyboardActions =
       KeyboardActions(
@@ -585,6 +593,44 @@ private fun AddressField(form: AddressForm, label: String, postAction: (FeedsAct
       ),
     modifier = Modifier.fillMaxWidth().focusRequester(focus)
   )
+}
+
+@Composable
+private fun FeedChoices(form: AddressForm, postAction: (FeedsAction) -> Unit) {
+  if (form.choices.isEmpty()) return
+  // it can cover the list, and the dialog's buttons
+  val keyboard = LocalSoftwareKeyboardController.current
+  LaunchedEffect(form.choices) { keyboard?.hide() }
+  Column(Modifier.selectableGroup()) {
+    Text(
+      text = stringResource(R.string.choose_feed),
+      style = MaterialTheme.typography.titleSmall,
+      color = MaterialTheme.colorScheme.primary,
+      modifier = Modifier.padding(top = Dimen.medium, bottom = Dimen.small).semantics { heading() }
+    )
+    form.choices.forEach { feed ->
+      val selected = feed == form.chosen
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Dimen.medium),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .selectable(
+              selected = selected,
+              enabled = !form.checking,
+              role = Role.RadioButton,
+              onClick = { postAction(FeedsAction.ChooseFeed(feed)) }
+            ).padding(vertical = Dimen.small)
+      ) {
+        RadioButton(selected = selected, onClick = null, enabled = !form.checking)
+        Column {
+          if (feed.title.isNotEmpty()) Text(feed.title, style = MaterialTheme.typography.bodyLarge)
+          Text(feed.url, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
+    }
+  }
 }
 
 @StringRes

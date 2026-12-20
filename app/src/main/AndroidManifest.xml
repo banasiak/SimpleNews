@@ -27,6 +27,22 @@
       </intent-filter>
     </activity>
 
+    <!-- its own task, so a share never brings up or changes the main screen -->
+    <activity
+      android:name=".feeds.AddFeedActivity"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:label="@string/add_feed"
+      android:taskAffinity=""
+      android:theme="@style/AppTheme.Transparent"
+      >
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+    </activity>
+
     <!-- App provides WorkManager's configuration, so that Hilt can build the worker -->
     <provider
       android:name="androidx.startup.InitializationProvider"

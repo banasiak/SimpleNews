@@ -7,6 +7,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 const val MAX_URL_LENGTH = 4_000
 private val SCHEME = Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE)
 private val FEED_SCHEME = Regex("^feed:(//)?(?=.)", RegexOption.IGNORE_CASE)
+private const val MAX_SHARED_LENGTH = 10_000
+private val WEB_ADDRESS = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 
 /**
  * Returns [text] as an https address, or null if it isn't a web address. An address without a
@@ -17,6 +19,31 @@ fun httpsUrlOrNull(text: String?): String? {
   if (trimmed.isEmpty() || trimmed.length > MAX_URL_LENGTH || trimmed.any { it.isWhitespace() }) return null
   val url = (if (SCHEME.containsMatchIn(trimmed)) trimmed else "https://$trimmed").toHttpUrlOrNull() ?: return null
   return url.upgraded().toString().takeIf { '.' in url.host || ':' in url.host }
+}
+
+/**
+ * Returns the first web address in [text] that another app shared, as https, or null if there isn't
+ * one. Apps often put a title before the address.
+ */
+fun sharedAddress(text: String?): String? {
+  val start = text?.take(MAX_SHARED_LENGTH) ?: return null
+  return httpsUrlOrNull(WEB_ADDRESS.find(start)?.value?.withoutPunctuation() ?: start)
+}
+
+// an address can end in a bracket of its own, such as Feed_(disambiguation)
+private fun String.withoutPunctuation(): String {
+  var end = length
+  var extraBrackets = count { it == ')' } - count { it == '(' }
+  while (end > 0) {
+    val last = this[end - 1]
+    if (last !in ".,;!'\")]>") break
+    if (last == ')') {
+      if (extraBrackets <= 0) break
+      extraBrackets--
+    }
+    end--
+  }
+  return take(end)
 }
 
 /** Resolves [link] against [base], and returns null unless the result is an http or https address. */

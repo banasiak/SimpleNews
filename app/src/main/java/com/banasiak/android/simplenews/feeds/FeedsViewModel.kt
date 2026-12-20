@@ -84,8 +84,25 @@ class FeedsViewModel @Inject constructor(
       is FeedsAction.TapChangeAddress -> {
         state = state.copy(addressForm = AddressForm(feed = action.feed, address = action.feed.url))
       }
+      is FeedsAction.ShareAddress -> {
+        lookUp(action.address)
+      }
       is FeedsAction.EditAddress -> {
-        state = state.copy(addressForm = state.addressForm?.copy(address = action.address, error = null))
+        checkJob?.cancel()
+        state =
+          state.copy(
+            addressForm =
+              state.addressForm?.copy(
+                address = action.address,
+                lookingUp = false,
+                choices = emptyList(),
+                chosen = null,
+                error = null
+              )
+          )
+      }
+      is FeedsAction.ChooseFeed -> {
+        state = state.copy(addressForm = state.addressForm?.copy(chosen = action.feed, error = null))
       }
       is FeedsAction.EditFolder -> {
         state = state.copy(addressForm = state.addressForm?.copy(folder = folderNamed(action.folder)))
@@ -121,32 +138,40 @@ class FeedsViewModel @Inject constructor(
   private fun checkAddress() {
     val form = state.addressForm ?: return
     if (form.checking) return
-    state = state.copy(addressForm = form.copy(checking = true, error = null))
+    checkJob?.cancel()
+    state = state.copy(addressForm = form.copy(checking = true, lookingUp = false, error = null))
     checkJob =
       viewModelScope.launch {
-        val result =
-          if (form.feed == null) repository.add(form.address, form.folder) else repository.changeAddress(form.feed, form.address)
-        when (result) {
-          is AddressResult.Saved -> {
-            state = state.copy(addressForm = null)
-            if (form.feed == null) _effectFlow.tryEmit(FeedsEffect.ShowAdded(result.title))
-            applicationScope.launch { repository.refreshLogos() }
-          }
-          AddressResult.Duplicate -> {
-            showError(AddressError.DUPLICATE)
-          }
-          AddressResult.InvalidUrl -> {
-            showError(AddressError.INVALID_URL)
-          }
-          is AddressResult.Failed -> {
-            showError(result.error.toAddressError())
-          }
+        val address = form.chosen?.url ?: form.address
+        val result = if (form.feed == null) repository.add(address, form.folder) else repository.changeAddress(form.feed, address)
+        showResult(result)
+        if (result is AddressResult.Saved) {
+          if (form.feed == null) _effectFlow.tryEmit(FeedsEffect.ShowAdded(result.title))
+          applicationScope.launch { repository.refreshLogos() }
         }
       }
   }
 
-  private fun showError(error: AddressError) {
-    state = state.copy(addressForm = state.addressForm?.copy(checking = false, error = error))
+  private fun lookUp(address: String) {
+    checkJob?.cancel()
+    state = state.copy(addressForm = AddressForm(address = address, lookingUp = true))
+    checkJob = viewModelScope.launch { showResult(repository.find(address)) }
+  }
+
+  private fun showResult(result: AddressResult) {
+    val form = state.addressForm?.copy(checking = false, lookingUp = false)
+    state =
+      state.copy(
+        addressForm =
+          when (result) {
+            is AddressResult.Saved -> null
+            AddressResult.Found -> form
+            is AddressResult.Choose -> form?.copy(choices = result.feeds, chosen = result.feeds.first())
+            AddressResult.Duplicate -> form?.copy(error = AddressError.DUPLICATE)
+            AddressResult.InvalidUrl -> form?.copy(error = AddressError.INVALID_URL)
+            is AddressResult.Failed -> form?.copy(error = result.error.toAddressError())
+          }
+      )
   }
 
   private fun remove(feed: Feed) {
