@@ -2,42 +2,40 @@ package com.banasiak.android.simplenews.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.UpdateInterval
@@ -45,6 +43,8 @@ import com.banasiak.android.simplenews.ui.GroupItem
 import com.banasiak.android.simplenews.ui.GroupTitle
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
+
+private val MIN_LABEL_SIZE = 8.sp
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onFeeds: () -> Unit) {
@@ -64,8 +64,6 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onFeeds: ()
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { }) {
-  var choosingInterval by rememberSaveable { mutableStateOf(false) }
-
   Scaffold(
     topBar = {
       TopAppBar(
@@ -94,19 +92,9 @@ fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { 
           trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
           action = Modifier.clickable { postAction(SettingsAction.TapFeeds) }
         )
-        UpdateSettingsRows(state, onInterval = { choosingInterval = true }, postAction = postAction)
+        UpdateSettingsRows(state, postAction)
       }
     }
-  }
-  if (choosingInterval) {
-    IntervalDialog(
-      selected = state.interval,
-      onSelect = {
-        postAction(SettingsAction.SetInterval(it))
-        choosingInterval = false
-      },
-      onDismiss = { choosingInterval = false }
-    )
   }
 }
 
@@ -120,7 +108,7 @@ private fun feedSummary(state: SettingsState): String {
 }
 
 @Composable
-private fun UpdateSettingsRows(state: SettingsState, onInterval: () -> Unit, postAction: (SettingsAction) -> Unit) {
+private fun UpdateSettingsRows(state: SettingsState, postAction: (SettingsAction) -> Unit) {
   GroupTitle(stringResource(R.string.background_updates))
   GroupItem(
     title = stringResource(R.string.update_interval),
@@ -128,7 +116,7 @@ private fun UpdateSettingsRows(state: SettingsState, onInterval: () -> Unit, pos
     count = 2,
     supporting = stringResource(state.interval.label()),
     leading = { Icon(painterResource(R.drawable.ic_schedule), contentDescription = null) },
-    action = Modifier.clickable(onClick = onInterval)
+    below = { IntervalButtons(state.interval, onSelect = { postAction(SettingsAction.SetInterval(it)) }) }
   )
   val enabled = state.interval != UpdateInterval.MANUAL
   GroupItem(
@@ -149,42 +137,40 @@ private fun UpdateSettingsRows(state: SettingsState, onInterval: () -> Unit, pos
 }
 
 @Composable
-private fun IntervalDialog(selected: UpdateInterval, onSelect: (UpdateInterval) -> Unit, onDismiss: () -> Unit) {
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(stringResource(R.string.update_interval)) },
-    text = {
-      Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-        UpdateInterval.entries.forEach { interval ->
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimen.medium),
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .selectable(selected = interval == selected, role = Role.RadioButton, onClick = { onSelect(interval) })
-                .padding(vertical = Dimen.medium)
-          ) {
-            RadioButton(selected = interval == selected, onClick = null)
-            Text(stringResource(interval.label()), style = MaterialTheme.typography.bodyLarge)
-          }
-        }
+private fun IntervalButtons(selected: UpdateInterval, onSelect: (UpdateInterval) -> Unit) {
+  SingleChoiceSegmentedButtonRow(
+    Modifier.fillMaxWidth().padding(start = Dimen.medium, end = Dimen.medium, bottom = Dimen.medium)
+  ) {
+    UpdateInterval.entries.forEachIndexed { index, interval ->
+      val description = stringResource(interval.label())
+      SegmentedButton(
+        selected = interval == selected,
+        onClick = { onSelect(interval) },
+        shape = SegmentedButtonDefaults.itemShape(index, UpdateInterval.entries.size),
+        contentPadding = PaddingValues(horizontal = Dimen.xsmall),
+        // the check mark would leave too little room for the label
+        icon = { }
+      ) {
+        Text(
+          text =
+            interval.duration?.let { stringResource(R.string.interval_hours_short, it.toHours()) }
+              ?: stringResource(R.string.interval_manual_short),
+          maxLines = 1,
+          autoSize = TextAutoSize.StepBased(minFontSize = MIN_LABEL_SIZE, maxFontSize = LocalTextStyle.current.fontSize),
+          modifier = Modifier.clearAndSetSemantics { contentDescription = description }
+        )
       }
-    },
-    confirmButton = { },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-  )
+    }
+  }
 }
 
 @StringRes
 private fun UpdateInterval.label(): Int =
   when (this) {
     UpdateInterval.MANUAL -> R.string.interval_manual
-    UpdateInterval.MINUTES_30 -> R.string.interval_30_minutes
     UpdateInterval.HOUR_1 -> R.string.interval_1_hour
     UpdateInterval.HOURS_4 -> R.string.interval_4_hours
-    UpdateInterval.HOURS_8 -> R.string.interval_8_hours
-    UpdateInterval.HOURS_16 -> R.string.interval_16_hours
+    UpdateInterval.HOURS_12 -> R.string.interval_12_hours
     UpdateInterval.HOURS_24 -> R.string.interval_24_hours
   }
 
