@@ -2,12 +2,14 @@ package com.banasiak.android.simplenews.feeds
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,26 +24,27 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
@@ -49,7 +52,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -71,6 +73,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -196,7 +199,9 @@ fun FeedsView(
     }
   }
   state.openFeed?.let { FeedSheet(it, state.folders, postAction) }
-  state.addressForm?.let { AddressDialog(it, state.folders, postAction) }
+  state.addressForm?.let { form ->
+    if (form.feed == null) AddSheet(form, state.folders, postAction) else AddressDialog(form, postAction)
+  }
 }
 
 @Composable
@@ -358,8 +363,9 @@ private fun Note(text: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeedSheet(row: FeedRow, folders: List<String>, postAction: (FeedsAction) -> Unit) {
-  var choosingFolder by rememberSaveable { mutableStateOf(false) }
   val feed = row.feed
+  // a folder goes away with its last feed, but stays on offer here in case this feed left it by mistake
+  val offered = remember(feed.id) { folders }
   val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
   val scope = rememberCoroutineScope()
 
@@ -381,18 +387,17 @@ private fun FeedSheet(row: FeedRow, folders: List<String>, postAction: (FeedsAct
       GroupItem(
         title = stringResource(R.string.address),
         index = 0,
-        count = 2,
+        count = 1,
         supporting = feed.url,
         leading = { Icon(painterResource(R.drawable.ic_link), contentDescription = null) },
         action = Modifier.clickable { postAction(FeedsAction.TapChangeAddress(feed)) }
       )
-      GroupItem(
-        title = stringResource(R.string.folder),
-        index = 1,
-        count = 2,
-        supporting = feed.folder ?: stringResource(R.string.no_folder),
-        leading = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
-        action = Modifier.clickable { choosingFolder = true }
+      GroupTitle(stringResource(R.string.folder))
+      FolderChips(
+        selected = feed.folder,
+        folders = offered + folders,
+        onSelect = { postAction(FeedsAction.SetFolder(feed, it)) },
+        modifier = Modifier.padding(horizontal = Dimen.medium)
       )
       Spacer(Modifier.height(Dimen.medium))
       GroupItem(
@@ -410,156 +415,162 @@ private fun FeedSheet(row: FeedRow, folders: List<String>, postAction: (FeedsAct
       )
     }
   }
-  if (choosingFolder) {
-    FolderDialog(
-      selected = feed.folder,
-      folders = folders,
-      onSelect = {
-        postAction(FeedsAction.SetFolder(feed, it))
-        choosingFolder = false
-      },
-      onDismiss = { choosingFolder = false }
-    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FolderChips(
+  selected: String?,
+  folders: List<String>,
+  onSelect: (String?) -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true
+) {
+  var naming by rememberSaveable { mutableStateOf(false) }
+  // a folder that was just made may not be in the list yet
+  val names = (folders + listOfNotNull(selected)).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+
+  Column(modifier) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimen.small), modifier = Modifier.selectableGroup()) {
+      (listOf(null) + names).forEach { folder ->
+        FilterChip(
+          selected = folder == selected,
+          enabled = enabled,
+          onClick = {
+            naming = false
+            onSelect(folder)
+          },
+          label = { Text(folder ?: stringResource(R.string.no_folder)) },
+          leadingIcon = if (folder == selected) ({ ChipIcon(R.drawable.ic_check) }) else null,
+          modifier = Modifier.semantics { role = Role.RadioButton }
+        )
+      }
+      if (!naming) {
+        AssistChip(
+          enabled = enabled,
+          onClick = { naming = true },
+          label = { Text(stringResource(R.string.new_folder)) },
+          leadingIcon = { ChipIcon(R.drawable.ic_add) }
+        )
+      }
+    }
+    if (naming) {
+      NewFolderField(
+        enabled = enabled,
+        onSave = {
+          naming = false
+          onSelect(it)
+        }
+      )
+    }
   }
 }
 
 @Composable
-private fun FolderDialog(selected: String?, folders: List<String>, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
-  var naming by rememberSaveable { mutableStateOf(false) }
-  var name by rememberSaveable { mutableStateOf("") }
-
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(stringResource(if (naming) R.string.new_folder else R.string.folder)) },
-    text = {
-      if (naming) {
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
-        OutlinedTextField(
-          value = name,
-          onValueChange = { name = it },
-          label = { Text(stringResource(R.string.folder_name)) },
-          singleLine = true,
-          keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-          keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSelect(name) }),
-          modifier = Modifier.fillMaxWidth().focusRequester(focus)
-        )
-      } else {
-        Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-          (listOf(null) + folders).forEach { folder ->
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(Dimen.medium),
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .selectable(selected = folder == selected, role = Role.RadioButton, onClick = { onSelect(folder) })
-                  .padding(vertical = Dimen.medium)
-            ) {
-              RadioButton(selected = folder == selected, onClick = null)
-              Text(folder ?: stringResource(R.string.no_folder), style = MaterialTheme.typography.bodyLarge)
-            }
-          }
-        }
-      }
-    },
-    confirmButton = {
-      if (naming) {
-        TextButton(onClick = { onSelect(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) }
-      } else {
-        TextButton(onClick = { naming = true }) { Text(stringResource(R.string.new_folder)) }
-      }
-    },
-    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-  )
+private fun ChipIcon(@DrawableRes icon: Int) {
+  Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
 }
 
 @Composable
-private fun AddressDialog(form: AddressForm, folders: List<String>, postAction: (FeedsAction) -> Unit) {
+private fun NewFolderField(enabled: Boolean, onSave: (String) -> Unit) {
+  var name by rememberSaveable { mutableStateOf("") }
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { focus.requestFocus() }
-  var choosingFolder by rememberSaveable { mutableStateOf(false) }
-  val adding = form.feed == null
-  val canSave = form.address.isNotBlank() && !form.checking
-  AlertDialog(
-    onDismissRequest = { postAction(FeedsAction.CancelAddress) },
-    title = { Text(stringResource(if (adding) R.string.add_feed else R.string.change_address)) },
-    text = {
-      Column(
-        verticalArrangement = Arrangement.spacedBy(Dimen.medium),
-        modifier = Modifier.verticalScroll(rememberScrollState())
-      ) {
-        OutlinedTextField(
-          value = form.address,
-          onValueChange = { postAction(FeedsAction.EditAddress(it)) },
-          label = { Text(stringResource(R.string.feed_address)) },
-          singleLine = true,
-          readOnly = form.checking,
-          isError = form.error != null,
-          supportingText = form.error?.let { { Text(stringResource(it.message())) } },
-          trailingIcon = if (form.checking) ({ CircularProgressIndicator(Modifier.size(Dimen.large)) }) else null,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-          keyboardActions = KeyboardActions(onDone = { if (canSave) postAction(FeedsAction.ConfirmAddress) }),
-          modifier = Modifier.fillMaxWidth().focusRequester(focus)
-        )
-        if (adding) {
-          FolderField(form.folder, enabled = !form.checking) { choosingFolder = true }
-        }
+  OutlinedTextField(
+    value = name,
+    onValueChange = { name = it },
+    enabled = enabled,
+    label = { Text(stringResource(R.string.folder_name)) },
+    singleLine = true,
+    trailingIcon = {
+      IconButton(onClick = { onSave(name) }, enabled = enabled && name.isNotBlank()) {
+        Icon(painterResource(R.drawable.ic_check), stringResource(R.string.save))
       }
     },
+    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+    keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onSave(name) }),
+    modifier = Modifier.fillMaxWidth().focusRequester(focus)
+  )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddSheet(form: AddressForm, folders: List<String>, postAction: (FeedsAction) -> Unit) {
+  val keyboard = LocalSoftwareKeyboardController.current
+  ModalBottomSheet(
+    onDismissRequest = { postAction(FeedsAction.CancelAddress) },
+    sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+  ) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Dimen.large, end = Dimen.large, bottom = Dimen.medium)) {
+      Text(
+        text = stringResource(R.string.add_feed),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(bottom = Dimen.medium).semantics { heading() }
+      )
+      AddressField(form, postAction)
+      Text(
+        text = stringResource(R.string.folder),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = Dimen.medium, bottom = Dimen.small).semantics { heading() }
+      )
+      FolderChips(
+        selected = form.folder,
+        folders = folders,
+        onSelect = { postAction(FeedsAction.EditFolder(it)) },
+        enabled = !form.checking
+      )
+      Button(
+        onClick = {
+          keyboard?.hide()
+          postAction(FeedsAction.ConfirmAddress)
+        },
+        enabled = form.canSave,
+        modifier = Modifier.fillMaxWidth().padding(top = Dimen.medium)
+      ) { Text(stringResource(R.string.add)) }
+    }
+  }
+}
+
+@Composable
+private fun AddressDialog(form: AddressForm, postAction: (FeedsAction) -> Unit) {
+  AlertDialog(
+    onDismissRequest = { postAction(FeedsAction.CancelAddress) },
+    title = { Text(stringResource(R.string.change_address)) },
+    text = { AddressField(form, postAction) },
     confirmButton = {
-      TextButton(onClick = {
-        postAction(FeedsAction.ConfirmAddress)
-      }, enabled = canSave) { Text(stringResource(if (adding) R.string.add else R.string.save)) }
+      TextButton(onClick = { postAction(FeedsAction.ConfirmAddress) }, enabled = form.canSave) { Text(stringResource(R.string.save)) }
     },
     dismissButton = {
       TextButton(onClick = { postAction(FeedsAction.CancelAddress) }) { Text(stringResource(R.string.cancel)) }
     }
   )
-  if (choosingFolder) {
-    FolderDialog(
-      selected = form.folder,
-      // a folder made for this feed isn't in the list yet
-      folders = (folders + listOfNotNull(form.folder)).distinct(),
-      onSelect = {
-        postAction(FeedsAction.EditFolder(it))
-        choosingFolder = false
-      },
-      onDismiss = { choosingFolder = false }
-    )
-  }
 }
 
-// looks like the text field above it, but opens the folder list
 @Composable
-private fun FolderField(folder: String?, enabled: Boolean, onClick: () -> Unit) {
-  Surface(
-    onClick = onClick,
-    enabled = enabled,
-    shape = OutlinedTextFieldDefaults.shape,
-    color = Color.Transparent,
-    border = BorderStroke(OutlinedTextFieldDefaults.UnfocusedBorderThickness, MaterialTheme.colorScheme.outline),
-    modifier = Modifier.semantics { role = Role.DropdownList }
-  ) {
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier = Modifier.fillMaxWidth().padding(start = Dimen.medium, end = Dimen.small, top = Dimen.small, bottom = Dimen.small)
-    ) {
-      Column(Modifier.weight(1f)) {
-        Text(
-          text = stringResource(R.string.folder),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-          text = folder ?: stringResource(R.string.no_folder),
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onSurface
-        )
-      }
-      Icon(painterResource(R.drawable.ic_drop_down), contentDescription = null)
-    }
-  }
+private fun AddressField(form: AddressForm, postAction: (FeedsAction) -> Unit) {
+  val focus = remember { FocusRequester() }
+  LaunchedEffect(Unit) { focus.requestFocus() }
+  OutlinedTextField(
+    value = form.address,
+    onValueChange = { postAction(FeedsAction.EditAddress(it)) },
+    label = { Text(stringResource(R.string.feed_address)) },
+    singleLine = true,
+    readOnly = form.checking,
+    isError = form.error != null,
+    supportingText = form.error?.let { { Text(stringResource(it.message())) } },
+    trailingIcon = if (form.checking) ({ CircularProgressIndicator(Modifier.size(Dimen.large)) }) else null,
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+    keyboardActions =
+      KeyboardActions(
+        onDone = {
+          // closes the keyboard, which can cover the error in landscape
+          defaultKeyboardAction(ImeAction.Done)
+          if (form.canSave) postAction(FeedsAction.ConfirmAddress)
+        }
+      ),
+    modifier = Modifier.fillMaxWidth().focusRequester(focus)
+  )
 }
 
 @StringRes

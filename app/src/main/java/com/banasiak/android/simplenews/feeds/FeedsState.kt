@@ -44,7 +44,9 @@ data class AddressForm(
   val folder: String? = null,
   val checking: Boolean = false,
   val error: AddressError? = null
-)
+) {
+  val canSave: Boolean get() = address.isNotBlank() && !checking
+}
 
 enum class AddressError { INVALID_URL, DUPLICATE, OFFLINE, NOT_FOUND, SERVER, TOO_LARGE, NOT_A_FEED }
 
