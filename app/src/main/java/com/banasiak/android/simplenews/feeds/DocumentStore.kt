@@ -1,4 +1,4 @@
-package com.banasiak.android.simplenews.settings
+package com.banasiak.android.simplenews.feeds
 
 import android.content.Context
 import android.net.Uri

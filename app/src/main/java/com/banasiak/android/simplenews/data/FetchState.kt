@@ -19,4 +19,7 @@ data class FetchState(
   val logoCheckedAt: Long? = null
 )
 
+/** The logo to show: the website's own, or else the image that the feed names. */
+val FetchState.logo: String? get() = logoUrl ?: feedImageUrl
+
 enum class FetchError { OFFLINE, NOT_FOUND, SERVER, TOO_LARGE, NOT_A_FEED }

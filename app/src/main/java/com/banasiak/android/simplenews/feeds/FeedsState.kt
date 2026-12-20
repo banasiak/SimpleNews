@@ -1,0 +1,97 @@
+package com.banasiak.android.simplenews.feeds
+
+import com.banasiak.android.simplenews.data.Feed
+import com.banasiak.android.simplenews.data.FetchError
+
+data class FeedsState(
+  val loading: Boolean = true,
+  val offline: Boolean = false,
+  val feeds: List<FeedRow> = emptyList(),
+  val query: String = "",
+  val openFeedId: Long? = null,
+  val addressForm: AddressForm? = null
+) {
+  private val matches = feeds.filter { it.feed.matches(query.trim()) }
+
+  val openFeed: FeedRow? = feeds.find { it.feed.id == openFeedId }
+  val folders: List<String> = feeds.mapNotNull { it.feed.folder }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+  val broken: List<FeedRow> = matches.filter { it.error != null }
+
+  // a broken feed is listed only once, at the top
+  val sections: List<FolderSection> =
+    matches
+      .filter { it.error == null }
+      .groupBy { it.feed.folder }
+      .map { (folder, rows) -> FolderSection(folder, rows) }
+      .sortedWith(compareBy(nullsLast(String.CASE_INSENSITIVE_ORDER)) { it.name })
+
+  override fun toString(): String =
+    "FeedsState(loading=$loading, offline=$offline, feeds=${feeds.size}, shown=${matches.size}, broken=${broken.size}, " +
+      "openFeedId=$openFeedId, editing=${addressForm != null})"
+}
+
+private fun Feed.matches(query: String): Boolean =
+  title.contains(query, ignoreCase = true) || url.contains(query, ignoreCase = true) || folder.orEmpty().contains(query, ignoreCase = true)
+
+data class FolderSection(val name: String?, val feeds: List<FeedRow>)
+
+data class FeedRow(val feed: Feed, val error: FetchError?, val logoUrl: String? = null)
+
+// feed is null when adding a new one
+data class AddressForm(
+  val feed: Feed? = null,
+  val address: String = "",
+  val folder: String? = null,
+  val checking: Boolean = false,
+  val error: AddressError? = null
+)
+
+enum class AddressError { INVALID_URL, DUPLICATE, OFFLINE, NOT_FOUND, SERVER, TOO_LARGE, NOT_A_FEED }
+
+sealed class FeedsAction {
+  data object Back : FeedsAction()
+
+  data class Search(val query: String) : FeedsAction()
+
+  data class OpenFeed(val feed: Feed) : FeedsAction()
+
+  data object CloseFeed : FeedsAction()
+
+  data class SetFolder(val feed: Feed, val folder: String?) : FeedsAction()
+
+  data class RemoveFeed(val feed: Feed) : FeedsAction()
+
+  data object UndoRemoveFeed : FeedsAction()
+
+  data object TapAddFeed : FeedsAction()
+
+  data class TapChangeAddress(val feed: Feed) : FeedsAction()
+
+  data class EditAddress(val address: String) : FeedsAction()
+
+  data class EditFolder(val folder: String?) : FeedsAction()
+
+  data object ConfirmAddress : FeedsAction()
+
+  data object CancelAddress : FeedsAction()
+
+  data class ImportFile(val uri: String) : FeedsAction()
+
+  data class ExportFile(val uri: String, val title: String) : FeedsAction()
+}
+
+sealed class FeedsEffect {
+  data object NavBack : FeedsEffect()
+
+  data class ShowAdded(val title: String) : FeedsEffect()
+
+  data class ShowRemoved(val title: String) : FeedsEffect()
+
+  data class ShowImported(val count: Int) : FeedsEffect()
+
+  data object ShowImportFailed : FeedsEffect()
+
+  data class ShowExported(val count: Int) : FeedsEffect()
+
+  data object ShowExportFailed : FeedsEffect()
+}

@@ -13,8 +13,8 @@
   <string name="mark_read">Mark as read</string>
   <string name="mark_unread">Mark as unread</string>
   <string name="read">Read</string>
-  <string name="no_feeds">Add some feeds in Settings, or import an OPML file from another reader.</string>
-  <string name="open_settings">Open Settings</string>
+  <string name="no_feeds">You don\'t follow any feeds yet. Add one, or import an OPML file from another reader.</string>
+  <string name="add_feeds">Add feeds</string>
   <string name="no_articles">Nothing new since yesterday. Pull down to check again.</string>
   <string name="refresh_failed">Couldn\'t update any feeds. Check your connection and try again.</string>
   <string name="no_browser">No app on this phone can open the article.</string>
@@ -33,16 +33,38 @@
   <string name="interval_16_hours">Every 16 hours</string>
   <string name="interval_24_hours">Every 24 hours</string>
   <string name="wifi_only">Only on Wi-Fi</string>
-  <string name="wifi_only_summary">Skips updates on mobile data and metered Wi-Fi</string>
+  <string name="wifi_only_summary">No mobile data or metered Wi-Fi</string>
 
   <string name="feeds">Feeds</string>
+  <string name="feeds_none">None yet</string>
+  <plurals name="feed_count">
+    <item quantity="one">%d feed</item>
+    <item quantity="other">%d feeds</item>
+  </plurals>
+  <plurals name="broken_count">
+    <item quantity="one">%d needs attention</item>
+    <item quantity="other">%d need attention</item>
+  </plurals>
+  <string name="feeds_with_broken">%1$s, %2$s</string>
+  <string name="search_feeds">Search feeds</string>
+  <string name="clear_search">Clear search</string>
+  <string name="no_matching_feeds">No feeds match your search.</string>
+  <string name="needs_attention">Needs attention</string>
+  <string name="feeds_offline">No feed could be reached at the last update. Check your connection.</string>
+  <string name="address">Address</string>
+  <string name="change_address">Change address</string>
+  <string name="folder">Folder</string>
+  <string name="new_folder">New folder</string>
+  <string name="folder_name">Folder name</string>
+  <string name="save">Save</string>
   <string name="add_feed">Add a feed</string>
   <string name="add">Add</string>
   <string name="feed_address">Website or feed address</string>
-  <string name="remove_feed">Remove %s</string>
+  <string name="remove_feed">Remove feed</string>
   <string name="no_folder">No folder</string>
-  <string name="import_opml">Import</string>
-  <string name="export_opml">Export</string>
+  <string name="more_options">More options</string>
+  <string name="import_opml">Import OPML file</string>
+  <string name="export_opml">Export OPML file</string>
   <string name="opml_title">SimpleNews feeds</string>
   <string name="opml_file_name" translatable="false">simplenews.opml</string>
   <string name="added">Added %s</string>

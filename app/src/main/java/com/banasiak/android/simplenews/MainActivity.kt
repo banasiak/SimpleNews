@@ -12,6 +12,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.banasiak.android.simplenews.feeds.FeedsScreen
 import com.banasiak.android.simplenews.main.MainScreen
 import com.banasiak.android.simplenews.settings.SettingsScreen
 import com.banasiak.android.simplenews.ui.theme.AppTheme
@@ -23,6 +24,9 @@ data object MainRoute : NavKey
 
 @Serializable
 data object SettingsRoute : NavKey
+
+@Serializable
+data object FeedsRoute : NavKey
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -39,13 +43,18 @@ class MainActivity : ComponentActivity() {
 private fun SimpleNewsApp() {
   val backStack = rememberNavBackStack(MainRoute)
 
-  // a second tap during the transition must not pop Main too, or add Settings twice
+  // a second tap during the transition must not add a screen twice, and Main always stays
   fun back() {
     if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
   }
 
-  fun toSettings() {
-    if (backStack.lastOrNull() != SettingsRoute) backStack.add(SettingsRoute)
+  // a second tap must not close the screen underneath too
+  fun close(route: NavKey) {
+    if (backStack.lastOrNull() == route) back()
+  }
+
+  fun open(route: NavKey) {
+    if (backStack.lastOrNull() != route) backStack.add(route)
   }
   NavDisplay(
     backStack = backStack,
@@ -58,8 +67,9 @@ private fun SimpleNewsApp() {
       ),
     entryProvider =
       entryProvider {
-        entry<MainRoute> { MainScreen(hiltViewModel(), onSettings = ::toSettings) }
-        entry<SettingsRoute> { SettingsScreen(hiltViewModel(), onBack = ::back) }
+        entry<MainRoute> { MainScreen(hiltViewModel(), onSettings = { open(SettingsRoute) }, onFeeds = { open(FeedsRoute) }) }
+        entry<SettingsRoute> { SettingsScreen(hiltViewModel(), onBack = { close(SettingsRoute) }, onFeeds = { open(FeedsRoute) }) }
+        entry<FeedsRoute> { FeedsScreen(hiltViewModel(), onBack = { close(FeedsRoute) }) }
       }
   )
 }

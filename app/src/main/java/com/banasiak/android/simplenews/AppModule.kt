@@ -9,8 +9,8 @@ import com.banasiak.android.simplenews.common.DeviceClock
 import com.banasiak.android.simplenews.common.IoDispatcher
 import com.banasiak.android.simplenews.feed.FeedParser
 import com.banasiak.android.simplenews.feed.RssFeedParser
-import com.banasiak.android.simplenews.settings.DocumentStore
-import com.banasiak.android.simplenews.settings.UriDocumentStore
+import com.banasiak.android.simplenews.feeds.DocumentStore
+import com.banasiak.android.simplenews.feeds.UriDocumentStore
 import dagger.Binds
 import dagger.Module
 import dagger.Provides

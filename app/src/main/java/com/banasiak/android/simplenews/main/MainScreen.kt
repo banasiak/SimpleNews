@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -69,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.ArticleId
+import com.banasiak.android.simplenews.ui.FeedLogo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.launch
@@ -78,7 +77,7 @@ import java.util.Date
 private const val READ_ALPHA = 0.5f
 
 @Composable
-fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit) {
+fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> Unit) {
   val state by viewModel.stateFlow.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val resources = LocalResources.current
@@ -114,6 +113,9 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit) {
         }
         MainEffect.ToSettings -> {
           onSettings()
+        }
+        MainEffect.ToFeeds -> {
+          onFeeds()
         }
       }
     }
@@ -166,7 +168,7 @@ fun MainView(
         !state.hasFeeds -> {
           Centered {
             Message(stringResource(R.string.no_feeds))
-            Button(onClick = { postAction(MainAction.TapSettings) }) { Text(stringResource(R.string.open_settings)) }
+            Button(onClick = { postAction(MainAction.TapFeeds) }) { Text(stringResource(R.string.add_feeds)) }
           }
         }
         else -> {
@@ -329,30 +331,6 @@ private fun ArticleImage(url: String?) {
         .clip(MaterialTheme.shapes.small)
         .background(MaterialTheme.colorScheme.surfaceVariant)
   )
-}
-
-@Composable
-private fun FeedLogo(feedName: String, url: String?) {
-  var loaded by remember(url) { mutableStateOf(false) }
-  Box(
-    contentAlignment = Alignment.Center,
-    modifier =
-      Modifier
-        .size(Dimen.logo)
-        .clip(RoundedCornerShape(Dimen.xsmall))
-        .background(if (loaded) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)
-  ) {
-    if (!loaded) {
-      Text(
-        text = feedName.take(1).uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSecondaryContainer
-      )
-    }
-    if (url != null) {
-      AsyncImage(model = url, contentDescription = null, onSuccess = { loaded = true }, modifier = Modifier.fillMaxSize())
-    }
-  }
 }
 
 @Composable

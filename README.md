@@ -12,8 +12,9 @@ feeds you follow, and nothing older. It runs on Android 10 and later.
 - Updates every feed when you pull to refresh, and in the background as often as you choose. Android
   treats the interval as a minimum, so an update can come later when the phone is idle.
 - Adds a feed from its own address or from a website that links to one.
-- Imports and exports OPML, including folders. Folders come only from an imported file, so a feed
-  added by its address has none and appears under "All".
+- Changes a feed's folder or address. A folder exists for as long as it has a feed in it.
+- Lists the feeds that failed at their last update first, so they're easy to fix or remove.
+- Imports and exports OPML, including folders.
 
 ## Privacy and security
 

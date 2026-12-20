@@ -7,8 +7,15 @@ object Dimen {
   val medium = 16.dp
   val small = 8.dp
   val xsmall = 4.dp
+  val none = 0.dp
 
   val maxContent = 720.dp
+  val groupGap = 2.dp
   val logo = 16.dp
+  val logoMedium = 24.dp
+  val logoLarge = 40.dp
+
+  // the floating button and the space around it
+  val fabClearance = 88.dp
   val articleImage = 80.dp
 }

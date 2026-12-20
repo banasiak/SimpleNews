@@ -14,9 +14,9 @@ Notes for coding agents. The README describes what the app does and how to build
 
 ## Architecture
 
-The app follows the `android-house-style` skill: one package per screen (`main/`, `settings/`), each
-with a `*State.kt`, a ViewModel and a Screen/View pair. `FeedRepository` is the only class the
-ViewModels and the worker use to reach feeds and articles.
+The app follows the `android-house-style` skill: one package per screen (`main/`, `settings/`,
+`feeds/`), each with a `*State.kt`, a ViewModel and a Screen/View pair. `FeedRepository` is the only
+class the ViewModels and the worker use to reach feeds and articles.
 
 - **There are two databases because only one is backed up.** `feeds.db` holds the subscriptions.
   `articles.db` holds articles, read marks and each feed's `FetchState`. If a backup restored an
@@ -25,6 +25,13 @@ ViewModels and the worker use to reach feeds and articles.
 - **`feeds.db` doesn't use a write-ahead log,** because the backup rules name that one file.
 - **A refresh saves a feed's articles before its ETag.** In the other order, a crash between the two
   would lose the articles.
+- **A refresh checks that a feed's address is still the one it fetched before saving anything**
+  (`ifCurrent`). The user can change the address mid-fetch, and the old address's ETag could make
+  the new one answer "not modified".
+- **A folder is only a name on its feeds.** There's no folder table, so a folder disappears with its
+  last feed.
+- **When every feed fails to connect, the phone is treated as offline** (`FeedHealth.kt`), and no
+  feed is reported as broken.
 - **An article with no usable date is dated when the app first sees it** (`dateGuessed`). Its row
   stays after it's too old to show, for as long as the feed serves it. Otherwise it would come back
   as new after every cleanup. A date in the future counts as unusable.
@@ -51,8 +58,8 @@ Found by running the parser over a real list of feeds. Each has a unit test:
 - `feedDatabase()` and `articleDatabase()` in the tests run real SQLite in memory. The DAOs use
   `@Insert(REPLACE)` rather than `@Upsert`, because `@Upsert` reads the message of an Android
   exception that the unit tests' stub `android.jar` leaves empty.
-- `app/src/test/resources/feeds.opml` is a Capy Reader export with the personal details removed. Keep
-  names, dates and private feed addresses out of it.
+- `app/src/test/resources/feeds.opml` is a Capy Reader export with the personal details removed.
+  Keep names, dates and private feed addresses out of it.
 - `parseOpml` ignores the case of attribute names, so a round trip through it can't show that an
   export is valid. Check exports with a strict XML parser.
 - kxml2 is a test dependency only. It supplies the `XmlPullParser` that Android has built in.

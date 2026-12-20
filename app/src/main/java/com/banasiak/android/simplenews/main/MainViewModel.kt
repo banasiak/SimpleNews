@@ -11,6 +11,7 @@ import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.FetchState
 import com.banasiak.android.simplenews.data.id
+import com.banasiak.android.simplenews.data.logo
 import com.banasiak.android.simplenews.extensions.restore
 import com.banasiak.android.simplenews.extensions.save
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -109,6 +110,9 @@ class MainViewModel @Inject constructor(
       MainAction.TapSettings -> {
         _effectFlow.tryEmit(MainEffect.ToSettings)
       }
+      MainAction.TapFeeds -> {
+        _effectFlow.tryEmit(MainEffect.ToFeeds)
+      }
     }
   }
 
@@ -148,7 +152,7 @@ class MainViewModel @Inject constructor(
         ArticleCard(
           id = article.id,
           feedName = feed.title,
-          logoUrl = fetchStates[feed.id]?.let { it.logoUrl ?: it.feedImageUrl },
+          logoUrl = fetchStates[feed.id]?.logo,
           title = article.title,
           summary = article.summary,
           link = article.link,

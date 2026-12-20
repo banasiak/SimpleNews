@@ -52,9 +52,9 @@ class FeedRepositoryTests {
   fun `adding a feed saves its articles`() =
     runTest {
       coEvery { fetcher.fetch("https://example.com/feed") } returns success(rss("2026-12-19T10:00:00Z", "2026-12-10T10:00:00Z"))
-      repository.add("example.com/feed") shouldBeEqualTo AddResult.Added("Example")
+      repository.add("example.com/feed", null) shouldBeEqualTo AddressResult.Saved("Example")
       shown().single().publishedAt shouldBeEqualTo Instant.parse("2026-12-19T10:00:00Z").toEpochMilli()
-      repository.add("http://example.com/feed") shouldBeEqualTo AddResult.Duplicate
+      repository.add("http://example.com/feed", null) shouldBeEqualTo AddressResult.Duplicate
     }
 
   @Test
@@ -63,7 +63,7 @@ class FeedRepositoryTests {
       val page = """<html><head><link rel="alternate" type="application/rss+xml" href="/feed"></head></html>"""
       coEvery { fetcher.fetch("https://example.com/") } returns success(page, "https://example.com/")
       coEvery { fetcher.fetch("https://example.com/feed") } returns success(rss())
-      repository.add("example.com") shouldBeEqualTo AddResult.Added("Example")
+      repository.add("example.com", null) shouldBeEqualTo AddressResult.Saved("Example")
       repository.allFeeds().single().url shouldBeEqualTo "https://example.com/feed"
     }
 
@@ -71,8 +71,8 @@ class FeedRepositoryTests {
   fun `a page without a feed is not added`() =
     runTest {
       coEvery { fetcher.fetch(any()) } returns success("<html><p>Hi</p></html>")
-      repository.add("example.com") shouldBeEqualTo AddResult.Failed(FetchError.NOT_A_FEED)
-      repository.add("nonsense") shouldBeEqualTo AddResult.InvalidUrl
+      repository.add("example.com", null) shouldBeEqualTo AddressResult.Failed(FetchError.NOT_A_FEED)
+      repository.add("nonsense", null) shouldBeEqualTo AddressResult.InvalidUrl
       repository.allFeeds() shouldBeEqualTo emptyList()
     }
 
@@ -123,7 +123,7 @@ class FeedRepositoryTests {
   fun `removing a feed takes its articles, and undo brings back both`() =
     runTest {
       coEvery { fetcher.fetch(any()) } returns success(rss("2026-12-19T10:00:00Z"))
-      repository.add("example.com/feed")
+      repository.add("example.com/feed", null)
       repository.setRead(shown().map { it.id }, true)
       val before = shown()
 
@@ -151,6 +151,65 @@ class FeedRepositoryTests {
       coVerify(exactly = 1) { fetcher.fetch("https://a.com/") }
     }
 
+  @Test
+  fun `a feed is added to its folder, and can move`() =
+    runTest {
+      coEvery { fetcher.fetch(any()) } returns success(rss())
+      repository.add("example.com/feed", "News")
+      val feed = repository.allFeeds().single()
+      feed.folder shouldBeEqualTo "News"
+      repository.setFolder(feed.id, null)
+      repository.allFeeds().single() shouldBeEqualTo feed.copy(folder = null)
+    }
+
+  @Test
+  fun `a new address keeps the name, folder and read marks, and forgets the old ETag`() =
+    runTest {
+      val kept = "2026-12-19T10:00:00Z"
+      repository.import(listOf(Feed(url = "https://old.com/", title = "Mine", folder = "News")))
+      coEvery { fetcher.fetch("https://old.com/", any(), any()) } returns success(rss(kept, "2026-12-19T11:00:00Z"), etag = "old")
+      repository.refresh()
+      repository.setRead(shown().map { it.id }, true)
+
+      coEvery { fetcher.fetch("https://new.com/") } returns success(rss(kept, "2026-12-19T12:00:00Z"), "https://new.com/")
+      repository.changeAddress(repository.allFeeds().single(), "new.com") shouldBeEqualTo AddressResult.Saved("Mine")
+
+      val feed = repository.allFeeds().single()
+      feed shouldBeEqualTo Feed(feed.id, "https://new.com/", "Mine", "https://example.com/", "News")
+      shown().map { it.title to it.read } shouldBeEqualTo listOf("2026-12-19T12:00:00Z" to false, kept to true)
+      articles.state(feed.id)?.etag shouldBeEqualTo null
+    }
+
+  @Test
+  fun `a bad address changes nothing`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/", title = "A"), Feed(url = "https://b.com/", title = "B")))
+      val before = repository.allFeeds()
+      coEvery { fetcher.fetch(any()) } returns FetchResult.Failure(FetchError.NOT_FOUND)
+      repository.changeAddress(before[0], "b.com") shouldBeEqualTo AddressResult.Duplicate
+      repository.changeAddress(before[0], "c.com") shouldBeEqualTo AddressResult.Failed(FetchError.NOT_FOUND)
+      // c.com's page links to a feed that's already there
+      coEvery { fetcher.fetch("https://c.com/") } returns
+        success("""<link rel="alternate" type="application/rss+xml" href="https://b.com/">""", "https://c.com/")
+      coEvery { fetcher.fetch("https://b.com/") } returns success(rss(), "https://b.com/")
+      repository.changeAddress(before[0], "c.com") shouldBeEqualTo AddressResult.Duplicate
+      repository.allFeeds() shouldBeEqualTo before
+    }
+
+  @Test
+  fun `a refresh that was fetching the old address doesn't save what it got`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://old.com/", title = "A")))
+      coEvery { fetcher.fetch("https://new.com/") } returns success(rss("2026-12-19T12:00:00Z"), "https://new.com/", "new")
+      coEvery { fetcher.fetch("https://old.com/", any(), any()) } coAnswers {
+        repository.changeAddress(repository.allFeeds().single(), "new.com")
+        success(rss("2026-12-19T10:00:00Z"), etag = "old")
+      }
+      repository.refresh()
+      shown().single().title shouldBeEqualTo "2026-12-19T12:00:00Z"
+      articles.state(repository.allFeeds().single().id)?.etag shouldBeEqualTo "new"
+    }
+
   private val a = Feed(url = "https://a.com/f", title = "A", siteUrl = "https://site.com/")
 
   private fun item(title: String, guid: String) =
@@ -170,6 +229,10 @@ class FeedRepositoryTests {
       coEvery { fetcher.fetch(any(), any(), any()) } returns success(channel(item("two", "G")))
       repeat(2) { repository.refresh() }
       shown().filter { it.title == "two" }.map { it.read } shouldBeEqualTo listOf(true)
+
+      coEvery { fetcher.fetch("https://new.com/") } returns success(channel(item("two", "G")), "https://new.com/")
+      repository.changeAddress(repository.allFeeds().single(), "new.com")
+      shown().map { it.title to it.read } shouldBeEqualTo listOf("two" to true)
     }
 
   @Test
@@ -185,6 +248,21 @@ class FeedRepositoryTests {
       }
       repository.refresh()
       state().run { logoUrl to etag } shouldBeEqualTo ("https://site.com/i.png" to "2")
+    }
+
+  @Test
+  fun `a logo found for the old address does not bring back its ETag`() =
+    runTest {
+      repository.import(listOf(a))
+      coEvery { fetcher.fetch(a.url, any(), any()) } returns success(rss(), etag = "old")
+      coEvery { fetcher.fetch("https://new.com/") } returns success(rss(), "https://new.com/")
+      repository.refresh()
+      coEvery { fetcher.fetch("https://site.com/") } coAnswers {
+        repository.changeAddress(repository.allFeeds().single(), "new.com")
+        success("""<link rel="icon" href="/i.png">""", "https://site.com/")
+      }
+      repository.refreshLogos()
+      state().run { logoUrl to etag } shouldBeEqualTo (null to null)
     }
 
   @Test
@@ -218,7 +296,7 @@ class FeedRepositoryTests {
       coEvery { fetcher.fetch("https://site.com/") } returns success("<p>no icons", "https://site.com/")
       repository.refresh()
       repository.refreshLogos()
-      repository.fetchStates.first().values.map { it.logoUrl } shouldBeEqualTo
+      repository.fetchStates.first().values.map { it.logo } shouldBeEqualTo
         listOf("https://a.com/real.png", "https://site.com/favicon.ico")
     }
 
@@ -229,6 +307,19 @@ class FeedRepositoryTests {
       val feed = repository.allFeeds().single()
       repository.remove(feed)?.feed shouldBeEqualTo feed
       repository.remove(feed) shouldBeEqualTo null
+    }
+
+  @Test
+  fun `a refused address change leaves the error`() =
+    runTest {
+      repository.import(listOf(a, Feed(url = "https://b.com/f", title = "B")))
+      coEvery { fetcher.fetch(a.url, any(), any()) } returns FetchResult.Failure(FetchError.NOT_FOUND)
+      coEvery { fetcher.fetch("https://b.com/f", any(), any()) } returns success(rss(), "https://b.com/f")
+      coEvery { fetcher.fetch("https://c.com/") } returns
+        success("""<link rel="alternate" type="application/rss+xml" href="https://b.com/f">""", "https://c.com/")
+      repository.refresh()
+      repository.changeAddress(repository.allFeeds().first(), "c.com") shouldBeEqualTo AddressResult.Duplicate
+      state().error shouldBeEqualTo FetchError.NOT_FOUND
     }
 
   @Test
@@ -284,6 +375,15 @@ class FeedRepositoryTests {
       repeat(2) { serve(item("three", "G")) }
       shown().size shouldBeEqualTo 3
       readMarks() shouldBeEqualTo setOf("one" to true, "two" to false, "three" to false)
+    }
+
+  @Test
+  fun `a nameless feed takes its name from its new address`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://old.com/", title = "https://old.com/")))
+      coEvery { fetcher.fetch("https://new.com/") } returns success(rss(), "https://new.com/")
+      repository.changeAddress(repository.allFeeds().single(), "new.com")
+      repository.allFeeds().single().title shouldBeEqualTo "Example"
     }
 
   @Test

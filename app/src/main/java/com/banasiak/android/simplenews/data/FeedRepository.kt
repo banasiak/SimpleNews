@@ -28,14 +28,15 @@ import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 
-sealed class AddResult {
-  data class Added(val title: String) : AddResult()
+/** What came of checking an address that the user typed, for a new feed or an existing one. */
+sealed class AddressResult {
+  data class Saved(val title: String) : AddressResult()
 
-  data object Duplicate : AddResult()
+  data object Duplicate : AddressResult()
 
-  data object InvalidUrl : AddResult()
+  data object InvalidUrl : AddressResult()
 
-  data class Failed(val error: FetchError) : AddResult()
+  data class Failed(val error: FetchError) : AddressResult()
 }
 
 /** A feed the user removed, with everything needed to put it back. */
@@ -59,6 +60,7 @@ class FeedRepository @Inject constructor(
 
   private val refreshLock = Mutex()
   private val logoLock = Mutex()
+  private val saveLock = Mutex()
 
   fun articlesSince(since: Instant): Flow<List<Article>> = articleDao.observeSince(since.toEpochMilli())
 
@@ -97,14 +99,16 @@ class FeedRepository @Inject constructor(
         is FetchResult.Success -> {
           val parsed = parser.parse(result.text, result.url, since)
           if (parsed != null) {
-            save(feed, latestState(feed), result, parsed, since)
-            fillIn(feed, parsed)
+            ifCurrent(feed) {
+              save(feed, latestState(feed), result, parsed, since)
+              fillIn(feed, parsed)
+            }
             return true
           }
           FetchError.NOT_A_FEED
         }
       }
-    if (error != state.error) articleDao.saveState(latestState(feed).copy(error = error))
+    if (error != state.error) ifCurrent(feed) { articleDao.saveState(latestState(feed).copy(error = error)) }
     return error == null
   }
 
@@ -118,7 +122,12 @@ class FeedRepository @Inject constructor(
     if (title != feed.title || siteUrl != feed.siteUrl) feedDao.setDetails(feed.id, title, siteUrl)
   }
 
-  private suspend fun save(feed: Feed, state: FetchState, result: FetchResult.Success, parsed: ParsedFeed, since: Instant) {
+  // the user can change a feed's address during its fetch, and what the old one served, its ETag
+  // included, must not be saved for the new one
+  private suspend fun ifCurrent(feed: Feed, save: suspend () -> Unit) =
+    saveLock.withLock { if (feedDao.byId(feed.id)?.url == feed.url) save() }
+
+  private suspend fun save(feed: Feed, state: FetchState, result: FetchResult.Success, parsed: ParsedFeed, since: Instant): Set<String> {
     val now = clock.instant()
     val articles =
       parsed.articles.map { article ->
@@ -134,7 +143,7 @@ class FeedRepository @Inject constructor(
           dateGuessed = published == null
         )
       }
-    articleDao.merge(feed.id, articles, since.toEpochMilli())
+    val served = articleDao.merge(feed.id, articles, since.toEpochMilli())
     // saved after the articles: if it went first and the app died in between, the server would
     // answer "not modified" and the articles would never arrive
     articleDao.saveState(
@@ -145,6 +154,7 @@ class FeedRepository @Inject constructor(
         feedImageUrl = parsed.imageUrl
       )
     )
+    return served
   }
 
   /** Looks for the logo of each feed that hasn't been checked lately, on the feed's website. */
@@ -158,51 +168,88 @@ class FeedRepository @Inject constructor(
       if (state.error != null || (age != null && age < LOGO_LIFETIME)) return@mapConcurrently
       val page = feed.siteUrl?.let { fetcher.fetch(it) as? FetchResult.Success }?.let { parseSitePage(it.text, it.url) }
       val failed = page == null && feed.siteUrl != null
-      // read again, because a refresh may have saved the state during the fetch
-      val latest = articleDao.state(feed.id) ?: return@mapConcurrently
-      val logo = if (page == null) latest.logoUrl ?: latest.feedImageUrl else page.logoUrl ?: latest.feedImageUrl ?: page.faviconUrl
-      val checkedAt = if (failed) now.minus(LOGO_LIFETIME).plus(LOGO_RETRY) else now
-      articleDao.saveState(latest.copy(logoUrl = logo, logoCheckedAt = checkedAt.toEpochMilli()))
+      ifCurrent(feed) {
+        // read again, because a refresh may have saved the state during the fetch
+        val latest = latestState(feed)
+        val logo = if (page == null) latest.logoUrl ?: latest.feedImageUrl else page.logoUrl ?: latest.feedImageUrl ?: page.faviconUrl
+        val checkedAt = if (failed) now.minus(LOGO_LIFETIME).plus(LOGO_RETRY) else now
+        articleDao.saveState(latest.copy(logoUrl = logo, logoCheckedAt = checkedAt.toEpochMilli()))
+      }
     }
   }
 
-  /** Subscribes to the feed at [address], or to the first feed that the web page there links to. */
-  suspend fun add(address: String): AddResult = withContext(dispatcher) { findAndSubscribe(address) }
+  /**
+   * Subscribes to the feed at [address], or to the first feed that the web page there links to, and
+   * puts it in [folder].
+   */
+  suspend fun add(address: String, folder: String?): AddressResult =
+    withContext(dispatcher) {
+      check(address, feedId = null) { found, since ->
+        val feed = Feed(url = found.url, title = found.parsed.title.ifEmpty { found.url }, siteUrl = found.parsed.siteUrl, folder = folder)
+        val id = feedDao.insert(listOf(feed)).single()
+        if (id == -1L) return@check AddressResult.Duplicate
+        save(feed.copy(id = id), FetchState(id), found.result, found.parsed, since)
+        AddressResult.Saved(feed.title)
+      }
+    }
 
-  private suspend fun findAndSubscribe(address: String): AddResult {
-    val url = httpsUrlOrNull(address) ?: return AddResult.InvalidUrl
-    if (feedDao.byUrl(url) != null) return AddResult.Duplicate
+  /**
+   * Points [feed] at [address], or at the first feed that the web page there links to. It keeps its
+   * name, its folder and the read marks of the articles that the new address also serves. Nothing
+   * changes unless there's a feed at the new address.
+   */
+  suspend fun changeAddress(feed: Feed, address: String): AddressResult =
+    withContext(dispatcher) {
+      check(address, feed.id) { found, since ->
+        saveLock.withLock {
+          val before = articleDao.state(feed.id)
+          // without the old ETag, and saved before the address: the new one might answer it with "not modified"
+          val state = FetchState(feed.id, logoUrl = before?.logoUrl, feedImageUrl = before?.feedImageUrl)
+          articleDao.saveState(state)
+          val siteUrl = found.parsed.siteUrl ?: feed.siteUrl
+          if (feedDao.setAddress(feed.id, found.url, siteUrl) == 0) {
+            before?.let { articleDao.saveState(it) }
+            return@check AddressResult.Duplicate
+          }
+          // a feed that never loaded has only its old address for a name
+          if (feed.title == feed.url) feedDao.setDetails(feed.id, found.parsed.title.ifEmpty { found.url }, siteUrl)
+          val served = save(feed, state, found.result, found.parsed, since)
+          articleDao.byFeed(feed.id).filter { it.guid !in served }.forEach { articleDao.delete(feed.id, it.guid) }
+        }
+        AddressResult.Saved(feed.title)
+      }
+    }
+
+  /** Runs [save] with the feed found at [address], unless a feed other than [feedId] has that address. */
+  private suspend fun check(address: String, feedId: Long?, save: suspend (Found, Instant) -> AddressResult): AddressResult {
+    val url = httpsUrlOrNull(address) ?: return AddressResult.InvalidUrl
+    if (feedDao.byUrl(url).let { it != null && it.id != feedId }) return AddressResult.Duplicate
     val since = clock.startOfYesterday()
     val first =
       when (val result = fetcher.fetch(url)) {
         is FetchResult.Success -> result
-        is FetchResult.Failure -> return AddResult.Failed(result.error)
-        FetchResult.NotModified -> return AddResult.Failed(FetchError.SERVER)
+        is FetchResult.Failure -> return AddressResult.Failed(result.error)
+        FetchResult.NotModified -> return AddressResult.Failed(FetchError.SERVER)
       }
-    parser.parse(first.text, first.url, since)?.let { return subscribe(url, first, it, since) }
+    parser.parse(first.text, first.url, since)?.let { return save(Found(url, first, it), since) }
 
-    val linked = parseSitePage(first.text, first.url).feedUrls.firstOrNull() ?: return AddResult.Failed(FetchError.NOT_A_FEED)
+    val linked = parseSitePage(first.text, first.url).feedUrls.firstOrNull() ?: return AddressResult.Failed(FetchError.NOT_A_FEED)
     return when (val result = fetcher.fetch(linked)) {
       is FetchResult.Success -> {
-        parser.parse(result.text, result.url, since)?.let { subscribe(linked, result, it, since) }
-          ?: AddResult.Failed(FetchError.NOT_A_FEED)
+        parser.parse(result.text, result.url, since)?.let { save(Found(linked, result, it), since) }
+          ?: AddressResult.Failed(FetchError.NOT_A_FEED)
       }
       is FetchResult.Failure -> {
-        AddResult.Failed(result.error)
+        AddressResult.Failed(result.error)
       }
       FetchResult.NotModified -> {
-        AddResult.Failed(FetchError.SERVER)
+        AddressResult.Failed(FetchError.SERVER)
       }
     }
   }
 
-  private suspend fun subscribe(url: String, result: FetchResult.Success, parsed: ParsedFeed, since: Instant): AddResult {
-    val feed = Feed(url = url, title = parsed.title.ifEmpty { url }, siteUrl = parsed.siteUrl)
-    val id = feedDao.insert(listOf(feed)).single()
-    if (id == -1L) return AddResult.Duplicate
-    save(feed.copy(id = id), FetchState(id), result, parsed, since)
-    return AddResult.Added(feed.title)
-  }
+  /** Moves the feed to [folder], or out of its folder when that's null. */
+  suspend fun setFolder(feedId: Long, folder: String?) = feedDao.setFolder(feedId, folder)
 
   /**
    * Subscribes to [feeds] without fetching them, using an existing folder whose name differs only in
@@ -250,6 +297,8 @@ class FeedRepository @Inject constructor(
     val permits = Semaphore(MAX_CONCURRENT)
     return coroutineScope { map { async { permits.withPermit { transform(it) } } }.awaitAll() }
   }
+
+  private class Found(val url: String, val result: FetchResult.Success, val parsed: ParsedFeed)
 
   private companion object {
     const val MAX_CONCURRENT = 6

@@ -54,6 +54,8 @@ sealed class MainAction {
   data class UndoMarkAllRead(val ids: List<ArticleId>) : MainAction()
 
   data object TapSettings : MainAction()
+
+  data object TapFeeds : MainAction()
 }
 
 sealed class MainEffect {
@@ -64,4 +66,6 @@ sealed class MainEffect {
   data object ShowRefreshFailed : MainEffect()
 
   data object ToSettings : MainEffect()
+
+  data object ToFeeds : MainEffect()
 }
