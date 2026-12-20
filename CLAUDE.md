@@ -45,6 +45,12 @@ class the ViewModels and the worker use to reach feeds and articles.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.
+  It sets the schedule at every start, even when nothing changed, and must not check the old one
+  first. After the app is swiped away from recents, WorkManager 2.12.0 takes the next start for a
+  force stop and reschedules the update that's just starting. Setting the schedule right away gives
+  the update a new generation. Without that, or with a delay before it, WorkManager cancels the new
+  job as well, Android freezes the app partway through, and no update runs until the app is opened.
+  That was seen on a Pixel 9a running Android 17.
 
 ## Ideas
 

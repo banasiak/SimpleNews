@@ -36,6 +36,7 @@ class RefreshScheduler @Inject constructor(
         .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
         .build()
     // UPDATE keeps the time of the last run, so opening the app doesn't restart the wait
+    // set even when nothing changed: an update started after the app was swiped away can freeze without it
     workManager.get().enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
   }
 
