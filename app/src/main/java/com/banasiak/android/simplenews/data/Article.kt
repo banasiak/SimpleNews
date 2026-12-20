@@ -1,7 +1,9 @@
 package com.banasiak.android.simplenews.data
 
+import android.os.Parcelable
 import androidx.room3.Entity
 import androidx.room3.Index
+import kotlinx.parcelize.Parcelize
 
 @Entity(tableName = "articles", primaryKeys = ["feedId", "guid"], indices = [Index("publishedAt")])
 data class Article(
@@ -17,7 +19,8 @@ data class Article(
   val read: Boolean = false
 )
 
-data class ArticleId(val feedId: Long, val guid: String)
+@Parcelize
+data class ArticleId(val feedId: Long, val guid: String) : Parcelable
 
 val Article.id: ArticleId get() = ArticleId(feedId, guid)
 

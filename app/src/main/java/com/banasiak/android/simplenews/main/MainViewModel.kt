@@ -44,7 +44,7 @@ class MainViewModel @Inject constructor(
 ) : ViewModel() {
   private var state = savedState.restore() ?: MainState()
     private set(value) {
-      if (field.folder != value.folder) savedState.save(value)
+      if (field.folder != value.folder || field.opened != value.opened) savedState.save(value)
       field = value
       Timber.d("emitState(): $value")
       _stateFlow.tryEmit(value)
@@ -58,6 +58,7 @@ class MainViewModel @Inject constructor(
 
   private val windowStart = MutableStateFlow(clock.startOfYesterday())
   private val folder = MutableStateFlow(state.folder)
+  private val opened = MutableStateFlow(state.opened)
 
   init {
     viewModelScope.launch {
@@ -67,13 +68,13 @@ class MainViewModel @Inject constructor(
         repository.feeds,
         repository.fetchStates,
         folder,
-        settings.hideRead
-      ) { (start, articles), feeds, fetchStates, folder, hideRead ->
+        combine(settings.hideRead, opened, ::Pair)
+      ) { (start, articles), feeds, fetchStates, folder, (hideRead, opened) ->
         val folders = feeds.mapNotNull { it.folder }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
         // a folder disappears when its last feed is removed
         val selected = folder?.takeIf { it in folders }
         val all = days(start, articles, feeds, fetchStates, selected)
-        val days = if (hideRead) all.unread() else all
+        val days = if (hideRead) all.unreadOr(opened) else all
         Content(selected, folders, feeds.isNotEmpty(), days, hideRead, caughtUp = days.isEmpty() && all.isNotEmpty())
       }.flowOn(dispatcher).collect { content ->
         state =
@@ -105,15 +106,19 @@ class MainViewModel @Inject constructor(
       }
       is MainAction.SelectFolder -> {
         folder.value = action.folder
+        setOpened(emptySet())
       }
       is MainAction.OpenArticle -> {
         _effectFlow.tryEmit(MainEffect.OpenUrl(action.article.link))
+        setOpened(state.opened + action.article.id)
         setRead(listOf(action.article.id), true)
       }
       is MainAction.ToggleRead -> {
+        setOpened(state.opened - action.article.id)
         setRead(listOf(action.article.id), !action.article.read)
       }
       MainAction.ToggleHideRead -> {
+        setOpened(emptySet())
         viewModelScope.launch { settings.setHideRead(!state.hideRead) }
       }
       MainAction.MarkAllRead -> {
@@ -132,6 +137,7 @@ class MainViewModel @Inject constructor(
   }
 
   private fun refresh() {
+    setOpened(emptySet())
     windowStart.value = clock.startOfYesterday()
     viewModelScope.launch {
       if (repository.refresh()) {
@@ -142,6 +148,11 @@ class MainViewModel @Inject constructor(
     }
   }
 
+  private fun setOpened(ids: Set<ArticleId>) {
+    state = state.copy(opened = ids)
+    opened.value = ids
+  }
+
   private fun setRead(ids: List<ArticleId>, read: Boolean) {
     viewModelScope.launch { repository.setRead(ids, read) }
   }
@@ -149,6 +160,7 @@ class MainViewModel @Inject constructor(
   private fun markAllRead() {
     val unread = state.days.flatMap { it.articles }.filter { !it.read }.map { it.id }
     if (unread.isEmpty()) return
+    setOpened(emptySet())
     setRead(unread, true)
     _effectFlow.tryEmit(MainEffect.ShowMarkedRead(unread))
   }
@@ -181,8 +193,8 @@ class MainViewModel @Inject constructor(
     return listOf(DaySection(Day.TODAY, todays), DaySection(Day.YESTERDAY, yesterdays)).filter { it.articles.isNotEmpty() }
   }
 
-  private fun List<DaySection>.unread(): List<DaySection> =
-    map { section -> section.copy(articles = section.articles.filter { !it.read }) }.filter { it.articles.isNotEmpty() }
+  private fun List<DaySection>.unreadOr(opened: Set<ArticleId>): List<DaySection> =
+    map { section -> section.copy(articles = section.articles.filter { !it.read || it.id in opened }) }.filter { it.articles.isNotEmpty() }
 
   private data class Content(
     val folder: String?,

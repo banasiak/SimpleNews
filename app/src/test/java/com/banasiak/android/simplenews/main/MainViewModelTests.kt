@@ -9,6 +9,7 @@ import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.FetchState
 import com.banasiak.android.simplenews.data.SettingsStore
+import com.banasiak.android.simplenews.data.id
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -44,6 +45,11 @@ class MainViewModelTests {
       every { fetchStates } returns MutableStateFlow(mapOf(1L to FetchState(1, logoUrl = "https://a.com/i.png")))
       every { refreshing } returns MutableStateFlow(false)
       every { articlesSince(any()) } returns articles
+      coEvery { setRead(any(), any()) } answers {
+        val ids = firstArg<List<ArticleId>>()
+        val shown = this@MainViewModelTests.articles
+        shown.value = shown.value.map { if (it.id in ids) it.copy(read = secondArg()) else it }
+      }
     }
 
   private val hideRead = MutableStateFlow(false)
@@ -170,6 +176,68 @@ class MainViewModelTests {
       vm.stateFlow.value.caughtUp shouldBeEqualTo true
       articles.value = emptyList()
       vm.stateFlow.value.caughtUp shouldBeEqualTo false
+    }
+
+  private fun MainViewModel.card(title: String) = stateFlow.value.days.flatMap { it.articles }.first { it.title == title }
+
+  private fun MainViewModel.titles() = shown().flatMap { it.second }
+
+  @Test
+  fun `with read articles hidden, an opened one stays and a swiped one leaves`() =
+    runTest {
+      hideRead.value = true
+      val vm = viewModel()
+      vm.postAction(MainAction.OpenArticle(vm.card("late")))
+      vm.titles() shouldBeEqualTo listOf("late", "before midnight")
+      vm.card("late").read shouldBeEqualTo true
+      vm.postAction(MainAction.ToggleRead(vm.card("before midnight")))
+      vm.titles() shouldBeEqualTo listOf("late")
+    }
+
+  @Test
+  fun `an opened article swiped back to unread leaves at the next swipe`() =
+    runTest {
+      hideRead.value = true
+      val vm = viewModel()
+      vm.postAction(MainAction.OpenArticle(vm.card("late")))
+      vm.postAction(MainAction.ToggleRead(vm.card("late")))
+      vm.card("late").read shouldBeEqualTo false
+      vm.postAction(MainAction.ToggleRead(vm.card("late")))
+      vm.titles() shouldBeEqualTo listOf("before midnight")
+    }
+
+  @Test
+  fun `opened articles survive process death`() =
+    runTest {
+      hideRead.value = true
+      val saved = SavedStateHandle()
+      viewModel(saved).run { postAction(MainAction.OpenArticle(card("late"))) }
+      viewModel(saved).titles() shouldBeEqualTo listOf("late", "before midnight")
+    }
+
+  @Test
+  fun `opened articles leave when the user changes the list`() =
+    runTest {
+      val unread = articles.value
+      listOf(MainAction.Refresh, MainAction.SelectFolder("News"), MainAction.MarkAllRead).forEach { action ->
+        articles.value = unread
+        hideRead.value = true
+        val vm = viewModel()
+        vm.postAction(MainAction.OpenArticle(vm.card("late")))
+        vm.titles().contains("late") shouldBeEqualTo true
+        vm.postAction(action)
+        vm.titles().contains("late") shouldBeEqualTo false
+      }
+    }
+
+  @Test
+  fun `opened articles leave when read ones are shown and hidden again`() =
+    runTest {
+      hideRead.value = true
+      val vm = viewModel()
+      vm.postAction(MainAction.OpenArticle(vm.card("late")))
+      repeat(2) { vm.postAction(MainAction.ToggleHideRead) }
+      vm.titles() shouldBeEqualTo listOf("before midnight")
     }
 
   @Test

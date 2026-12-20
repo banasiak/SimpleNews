@@ -9,6 +9,8 @@ import kotlinx.parcelize.Parcelize
 data class MainState(
   // null shows every folder
   val folder: String? = null,
+  // opened since the list was last cleared out, so they stay in it while read articles are hidden
+  val opened: Set<ArticleId> = emptySet(),
   @IgnoredOnParcel val loading: Boolean = true,
   @IgnoredOnParcel val refreshing: Boolean = false,
   @IgnoredOnParcel val hasFeeds: Boolean = false,
@@ -21,7 +23,7 @@ data class MainState(
   val hasUnread: Boolean get() = days.any { section -> section.articles.any { !it.read } }
 
   override fun toString(): String =
-    "MainState(folder=$folder, loading=$loading, refreshing=$refreshing, hasFeeds=$hasFeeds, " +
+    "MainState(folder=$folder, opened=${opened.size}, loading=$loading, refreshing=$refreshing, hasFeeds=$hasFeeds, " +
       "folders=${folders.size}, articles=${days.sumOf { it.articles.size }}, hideRead=$hideRead, caughtUp=$caughtUp)"
 }
 
