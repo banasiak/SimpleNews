@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -32,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -61,6 +65,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,6 +76,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -86,6 +93,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.Feed
@@ -156,6 +164,9 @@ fun FeedsView(
   snackbars: SnackbarHostState = remember { SnackbarHostState() },
   postAction: (FeedsAction) -> Unit = { }
 ) {
+  var snackbarHeight by remember { mutableIntStateOf(0) }
+  val lift = animateIntAsState((snackbarHeight - with(LocalDensity.current) { Dimen.snackbarMargin.roundToPx() }).coerceAtLeast(0))
+
   Scaffold(
     // around the whole screen, so the keyboard can't cover the snackbar and its Undo
     modifier = Modifier.imePadding(),
@@ -176,11 +187,11 @@ fun FeedsView(
           text = { Text(stringResource(R.string.add_feed)) },
           // screen readers read the icon here, and skip the text
           icon = { Icon(painterResource(R.drawable.ic_add), stringResource(R.string.add_feed)) },
-          onClick = { postAction(FeedsAction.TapAddFeed) }
+          onClick = { postAction(FeedsAction.TapAddFeed) },
+          modifier = Modifier.offset { IntOffset(0, -lift.value) }
         )
       }
-    },
-    snackbarHost = { SnackbarHost(snackbars) }
+    }
   ) { padding ->
     if (state.loading) return@Scaffold
     Column(
@@ -196,6 +207,10 @@ fun FeedsView(
         SearchField(state.query, postAction)
         FeedList(state, padding.calculateBottomPadding(), postAction)
       }
+    }
+    Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+      // here rather than in the Scaffold's slot, which would put it above the floating button
+      SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).onSizeChanged { snackbarHeight = it.height })
     }
   }
   state.openFeed?.let { FeedSheet(it, state.folders, postAction) }
@@ -399,20 +414,19 @@ private fun FeedSheet(row: FeedRow, folders: List<String>, postAction: (FeedsAct
         onSelect = { postAction(FeedsAction.SetFolder(feed, it)) },
         modifier = Modifier.padding(horizontal = Dimen.medium)
       )
-      Spacer(Modifier.height(Dimen.medium))
-      GroupItem(
-        title = stringResource(R.string.remove_feed),
-        index = 0,
-        count = 1,
-        titleColor = MaterialTheme.colorScheme.error,
-        leading = {
-          Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = MaterialTheme.colorScheme.error)
-        },
-        action =
-          Modifier.clickable {
-            scope.launch { sheetState.hide() }.invokeOnCompletion { postAction(FeedsAction.RemoveFeed(feed)) }
-          }
-      )
+      Button(
+        onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { postAction(FeedsAction.RemoveFeed(feed)) } },
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+          ),
+        modifier = Modifier.fillMaxWidth().padding(start = Dimen.medium, end = Dimen.medium, top = Dimen.large)
+      ) {
+        Icon(painterResource(R.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.remove_feed))
+      }
     }
   }
 }

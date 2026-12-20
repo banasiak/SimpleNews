@@ -43,7 +43,6 @@ fun GroupItem(
   action: Modifier,
   modifier: Modifier = Modifier,
   supporting: String? = null,
-  titleColor: Color = Color.Unspecified,
   supportingColor: Color = Color.Unspecified,
   leading: @Composable (() -> Unit)? = null,
   trailing: @Composable (() -> Unit)? = null
@@ -53,7 +52,7 @@ fun GroupItem(
   val top = if (index == 0) outer else inner
   val bottom = if (index == count - 1) outer else inner
   ListItem(
-    content = { Text(title, color = titleColor) },
+    content = { Text(title) },
     supportingContent = supporting?.let { { Text(it, color = supportingColor) } },
     leadingContent = leading,
     trailingContent = trailing,
