@@ -17,5 +17,11 @@ object Dimen {
 
   // the floating button and the space around it
   val fabClearance = 88.dp
+
+  // how far a swipe has to go, the farthest the card moves, and the speed per second of a fling
+  val swipe = 72.dp
+  val swipeLimit = 112.dp
+  val swipeFling = 600.dp
+
   val articleImage = 80.dp
 }

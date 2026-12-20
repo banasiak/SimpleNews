@@ -110,10 +110,13 @@ class MainViewModelTests {
     }
 
   @Test
-  fun `a long press switches the read mark`() =
+  fun `a swipe or a long press switches the read mark`() =
     runTest {
       val vm = viewModel()
-      vm.postAction(MainAction.ToggleRead(vm.stateFlow.value.days[0].articles[1]))
+      val (unread, read) = vm.stateFlow.value.days[0].articles
+      vm.postAction(MainAction.ToggleRead(unread))
+      vm.postAction(MainAction.ToggleRead(read))
+      coVerify { repository.setRead(listOf(ArticleId(1, "late")), true) }
       coVerify { repository.setRead(listOf(ArticleId(2, "early")), false) }
     }
 

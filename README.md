@@ -7,8 +7,8 @@ feeds you follow, and nothing older. It runs on Android 10 and later.
 
 - Lists articles as cards with the feed's logo and name, the time, the headline, the start of the
   article, and its image. Folder chips narrow the list to one folder.
-- Opens an article in a Chrome Custom Tab and grays out its card. A long press marks an article as
-  read or unread.
+- Opens an article in a Chrome Custom Tab and grays out its card. Swiping a card, or a long press,
+  switches it between read and unread.
 - Updates every feed when you pull to refresh, and in the background as often as you choose. Android
   treats the interval as a minimum, so an update can come later when the phone is idle.
 - Adds a feed from its own address or from a website that links to one.

@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -46,8 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -261,56 +263,65 @@ private fun DayHeader(day: Day) {
 @Composable
 private fun ArticleItem(article: ArticleCard, time: String, postAction: (MainAction) -> Unit) {
   val readLabel = stringResource(R.string.read)
-  val container = if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
-  Card(
-    colors = CardDefaults.cardColors(containerColor = container),
-    modifier =
-      Modifier
-        .widthIn(max = Dimen.maxContent)
-        .fillMaxWidth()
-        .clip(CardDefaults.shape)
-        .combinedClickable(
-          onClick = { postAction(MainAction.OpenArticle(article)) },
-          onLongClick = { postAction(MainAction.ToggleRead(article)) },
-          onLongClickLabel = stringResource(if (article.read) R.string.mark_unread else R.string.mark_read)
-        ).semantics { if (article.read) stateDescription = readLabel }
+  val container by
+    animateColorAsState(
+      if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
+    )
+  val alpha by animateFloatAsState(if (article.read) READ_ALPHA else 1f)
+  SwipeToRead(
+    read = article.read,
+    onSwipe = { postAction(MainAction.ToggleRead(article)) },
+    modifier = Modifier.widthIn(max = Dimen.maxContent).fillMaxWidth()
   ) {
-    Column(
-      verticalArrangement = Arrangement.spacedBy(Dimen.small),
-      modifier = Modifier.alpha(if (article.read) READ_ALPHA else 1f).padding(Dimen.medium)
+    Card(
+      colors = CardDefaults.cardColors(containerColor = container),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .clip(CardDefaults.shape)
+          .combinedClickable(
+            onClick = { postAction(MainAction.OpenArticle(article)) },
+            onLongClick = { postAction(MainAction.ToggleRead(article)) },
+            onLongClickLabel = stringResource(if (article.read) R.string.mark_unread else R.string.mark_read)
+          ).semantics { if (article.read) stateDescription = readLabel }
     ) {
-      Row(horizontalArrangement = Arrangement.spacedBy(Dimen.small), verticalAlignment = Alignment.CenterVertically) {
-        FeedLogo(article.feedName, article.logoUrl)
-        Text(
-          text = article.feedName,
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f)
-        )
-        Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      }
-      Row(horizontalArrangement = Arrangement.spacedBy(Dimen.medium)) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimen.xsmall), modifier = Modifier.weight(1f)) {
+      Column(
+        verticalArrangement = Arrangement.spacedBy(Dimen.small),
+        modifier = Modifier.graphicsLayer { this.alpha = alpha }.padding(Dimen.medium)
+      ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimen.small), verticalAlignment = Alignment.CenterVertically) {
+          FeedLogo(article.feedName, article.logoUrl)
           Text(
-            text = article.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
+            text = article.feedName,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
           )
-          article.summary?.let {
+          Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimen.medium)) {
+          Column(verticalArrangement = Arrangement.spacedBy(Dimen.xsmall), modifier = Modifier.weight(1f)) {
             Text(
-              text = it,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 2,
+              text = article.title,
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              maxLines = 3,
               overflow = TextOverflow.Ellipsis
             )
+            article.summary?.let {
+              Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+              )
+            }
           }
+          ArticleImage(article.imageUrl)
         }
-        ArticleImage(article.imageUrl)
       }
     }
   }
