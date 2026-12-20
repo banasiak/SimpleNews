@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -75,8 +76,10 @@ import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Date
+import kotlin.math.ceil
 
 private const val READ_ALPHA = 0.5f
+private const val HEADLINE_LINES = 3
 
 @Composable
 fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> Unit) {
@@ -307,7 +310,8 @@ private fun ArticleItem(article: ArticleCard, time: String, postAction: (MainAct
               text = article.title,
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.Bold,
-              maxLines = 3,
+              // larger text fits fewer words on a line
+              maxLines = ceil(HEADLINE_LINES * LocalDensity.current.fontScale).toInt().coerceAtLeast(HEADLINE_LINES),
               overflow = TextOverflow.Ellipsis
             )
             article.summary?.let {

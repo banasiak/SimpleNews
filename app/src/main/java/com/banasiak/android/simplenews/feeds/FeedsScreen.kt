@@ -521,7 +521,7 @@ private fun AddSheet(form: AddressForm, folders: List<String>, postAction: (Feed
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(bottom = Dimen.medium).semantics { heading() }
       )
-      AddressField(form, postAction)
+      AddressField(form, stringResource(R.string.feed_address), postAction)
       Text(
         text = stringResource(R.string.folder),
         style = MaterialTheme.typography.titleSmall,
@@ -551,7 +551,7 @@ private fun AddressDialog(form: AddressForm, postAction: (FeedsAction) -> Unit) 
   AlertDialog(
     onDismissRequest = { postAction(FeedsAction.CancelAddress) },
     title = { Text(stringResource(R.string.change_address)) },
-    text = { AddressField(form, postAction) },
+    text = { AddressField(form, stringResource(R.string.address), postAction) },
     confirmButton = {
       TextButton(onClick = { postAction(FeedsAction.ConfirmAddress) }, enabled = form.canSave) { Text(stringResource(R.string.save)) }
     },
@@ -562,13 +562,13 @@ private fun AddressDialog(form: AddressForm, postAction: (FeedsAction) -> Unit) 
 }
 
 @Composable
-private fun AddressField(form: AddressForm, postAction: (FeedsAction) -> Unit) {
+private fun AddressField(form: AddressForm, label: String, postAction: (FeedsAction) -> Unit) {
   val focus = remember { FocusRequester() }
   LaunchedEffect(Unit) { focus.requestFocus() }
   OutlinedTextField(
     value = form.address,
     onValueChange = { postAction(FeedsAction.EditAddress(it)) },
-    label = { Text(stringResource(R.string.feed_address)) },
+    label = { Text(label) },
     singleLine = true,
     readOnly = form.checking,
     isError = form.error != null,
