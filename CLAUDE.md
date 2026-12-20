@@ -44,6 +44,11 @@ class the ViewModels and the worker use to reach feeds and articles.
   can't open another app with a scheme such as `intent:`.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.
 
+## Ideas
+
+- Group articles about the same story. `AI.md` has the research: on-device AI was put off because
+  Google's API is a preview, and plain word matching already finds much of the overlap.
+
 ## Feeds in the wild
 
 Found by running the parser over a real list of feeds. Each has a unit test:
