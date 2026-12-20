@@ -1,0 +1,401 @@
+package com.banasiak.android.simplenews.main
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.text.format.DateFormat
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.banasiak.android.simplenews.R
+import com.banasiak.android.simplenews.data.ArticleId
+import com.banasiak.android.simplenews.ui.theme.AppTheme
+import com.banasiak.android.simplenews.ui.theme.Dimen
+import kotlinx.coroutines.launch
+import timber.log.Timber
+import java.util.Date
+
+private const val READ_ALPHA = 0.5f
+
+@Composable
+fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit) {
+  val state by viewModel.stateFlow.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+  val resources = LocalResources.current
+  val snackbars = remember { SnackbarHostState() }
+
+  LifecycleResumeEffect(viewModel) {
+    viewModel.postAction(MainAction.Resume)
+    onPauseOrDispose { }
+  }
+  LaunchedEffect(viewModel) {
+    viewModel.effectFlow.collect { effect ->
+      when (effect) {
+        is MainEffect.OpenUrl -> {
+          if (!context.openArticle(effect.url)) {
+            launch { snackbars.showSnackbar(resources.getString(R.string.no_browser)) }
+          }
+        }
+        is MainEffect.ShowMarkedRead -> {
+          launch {
+            // the message names only the latest change
+            snackbars.currentSnackbarData?.dismiss()
+            val result =
+              snackbars.showSnackbar(
+                message = resources.getQuantityString(R.plurals.marked_read, effect.ids.size, effect.ids.size),
+                actionLabel = resources.getString(R.string.undo),
+                duration = SnackbarDuration.Long
+              )
+            if (result == SnackbarResult.ActionPerformed) viewModel.postAction(MainAction.UndoMarkAllRead(effect.ids))
+          }
+        }
+        MainEffect.ShowRefreshFailed -> {
+          launch { snackbars.showSnackbar(resources.getString(R.string.refresh_failed)) }
+        }
+        MainEffect.ToSettings -> {
+          onSettings()
+        }
+      }
+    }
+  }
+  MainView(state, snackbars, viewModel::postAction)
+}
+
+private fun Context.openArticle(url: String): Boolean =
+  try {
+    CustomTabsIntent
+      .Builder()
+      .setShowTitle(true)
+      .build()
+      .launchUrl(this, url.toUri())
+    true
+  } catch (e: ActivityNotFoundException) {
+    Timber.w(e, "No browser")
+    false
+  }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainView(
+  state: MainState,
+  snackbars: SnackbarHostState = remember { SnackbarHostState() },
+  postAction: (MainAction) -> Unit = { }
+) {
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = { Text(stringResource(R.string.app_name)) },
+        actions = {
+          IconButton(onClick = { postAction(MainAction.MarkAllRead) }, enabled = state.hasUnread) {
+            Icon(painterResource(R.drawable.ic_done_all), stringResource(R.string.mark_all_read))
+          }
+          IconButton(onClick = { postAction(MainAction.TapSettings) }) {
+            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
+          }
+        }
+      )
+    },
+    snackbarHost = { SnackbarHost(snackbars) }
+  ) { padding ->
+    Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
+      if (state.folders.isNotEmpty()) FolderChips(state.folders, state.folder, postAction)
+      when {
+        state.loading -> {
+          Centered { CircularProgressIndicator() }
+        }
+        !state.hasFeeds -> {
+          Centered {
+            Message(stringResource(R.string.no_feeds))
+            Button(onClick = { postAction(MainAction.TapSettings) }) { Text(stringResource(R.string.open_settings)) }
+          }
+        }
+        else -> {
+          PullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = { postAction(MainAction.Refresh) },
+            modifier = Modifier.fillMaxSize()
+          ) {
+            ArticleList(state, padding.calculateBottomPadding(), postAction)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun FolderChips(folders: List<String>, selected: String?, postAction: (MainAction) -> Unit) {
+  LazyRow(
+    horizontalArrangement = Arrangement.spacedBy(Dimen.small),
+    contentPadding = PaddingValues(horizontal = Dimen.medium)
+  ) {
+    item {
+      FilterChip(
+        selected = selected == null,
+        onClick = { postAction(MainAction.SelectFolder(null)) },
+        label = { Text(stringResource(R.string.all_folders)) }
+      )
+    }
+    items(folders) { folder ->
+      FilterChip(
+        selected = folder == selected,
+        onClick = { postAction(MainAction.SelectFolder(folder)) },
+        label = { Text(folder) }
+      )
+    }
+  }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArticleList(state: MainState, bottomPadding: Dp, postAction: (MainAction) -> Unit) {
+  val context = LocalContext.current
+  val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
+  val listState = rememberLazyListState()
+  var shownFolder by remember { mutableStateOf(state.folder) }
+  LaunchedEffect(state.folder) {
+    if (shownFolder != state.folder) {
+      shownFolder = state.folder
+      listState.scrollToItem(0)
+    }
+  }
+
+  LazyColumn(
+    state = listState,
+    modifier = Modifier.fillMaxSize(),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(Dimen.small),
+    contentPadding = PaddingValues(start = Dimen.medium, end = Dimen.medium, bottom = bottomPadding + Dimen.medium)
+  ) {
+    if (state.days.isEmpty()) {
+      item { Box(Modifier.fillParentMaxSize()) { Centered { Message(stringResource(R.string.no_articles)) } } }
+    }
+    state.days.forEach { section ->
+      stickyHeader(key = section.day.name, contentType = "day") { DayHeader(section.day) }
+      items(section.articles, key = { "${it.id.feedId} ${it.id.guid}" }, contentType = { "article" }) { article ->
+        val time = remember(timeFormat, article.publishedAt) { timeFormat.format(Date(article.publishedAt)) }
+        ArticleItem(article, time, postAction)
+      }
+    }
+  }
+}
+
+@Composable
+private fun DayHeader(day: Day) {
+  Text(
+    text = stringResource(if (day == Day.TODAY) R.string.today else R.string.yesterday),
+    style = MaterialTheme.typography.titleMedium,
+    color = MaterialTheme.colorScheme.primary,
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .background(MaterialTheme.colorScheme.background)
+        .padding(vertical = Dimen.small)
+        .semantics { heading() }
+  )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArticleItem(article: ArticleCard, time: String, postAction: (MainAction) -> Unit) {
+  val readLabel = stringResource(R.string.read)
+  val container = if (article.read) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
+  Card(
+    colors = CardDefaults.cardColors(containerColor = container),
+    modifier =
+      Modifier
+        .widthIn(max = Dimen.maxContent)
+        .fillMaxWidth()
+        .clip(CardDefaults.shape)
+        .combinedClickable(
+          onClick = { postAction(MainAction.OpenArticle(article)) },
+          onLongClick = { postAction(MainAction.ToggleRead(article)) },
+          onLongClickLabel = stringResource(if (article.read) R.string.mark_unread else R.string.mark_read)
+        ).semantics { if (article.read) stateDescription = readLabel }
+  ) {
+    Column(
+      verticalArrangement = Arrangement.spacedBy(Dimen.small),
+      modifier = Modifier.alpha(if (article.read) READ_ALPHA else 1f).padding(Dimen.medium)
+    ) {
+      Row(horizontalArrangement = Arrangement.spacedBy(Dimen.small), verticalAlignment = Alignment.CenterVertically) {
+        FeedLogo(article.feedName, article.logoUrl)
+        Text(
+          text = article.feedName,
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f)
+        )
+        Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(Dimen.medium)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimen.xsmall), modifier = Modifier.weight(1f)) {
+          Text(
+            text = article.title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+          )
+          article.summary?.let {
+            Text(
+              text = it,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis
+            )
+          }
+        }
+        ArticleImage(article.imageUrl)
+      }
+    }
+  }
+}
+
+@Composable
+private fun ArticleImage(url: String?) {
+  var failed by remember(url) { mutableStateOf(false) }
+  if (url == null || failed) return
+  AsyncImage(
+    model = url,
+    contentDescription = null,
+    contentScale = ContentScale.Crop,
+    onError = { failed = true },
+    modifier =
+      Modifier
+        .size(Dimen.articleImage)
+        .clip(MaterialTheme.shapes.small)
+        .background(MaterialTheme.colorScheme.surfaceVariant)
+  )
+}
+
+@Composable
+private fun FeedLogo(feedName: String, url: String?) {
+  var loaded by remember(url) { mutableStateOf(false) }
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier =
+      Modifier
+        .size(Dimen.logo)
+        .clip(RoundedCornerShape(Dimen.xsmall))
+        .background(if (loaded) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer)
+  ) {
+    if (!loaded) {
+      Text(
+        text = feedName.take(1).uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSecondaryContainer
+      )
+    }
+    if (url != null) {
+      AsyncImage(model = url, contentDescription = null, onSuccess = { loaded = true }, modifier = Modifier.fillMaxSize())
+    }
+  }
+}
+
+@Composable
+private fun Centered(content: @Composable () -> Unit) {
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(Dimen.medium, Alignment.CenterVertically),
+    modifier = Modifier.fillMaxSize().padding(Dimen.large)
+  ) { content() }
+}
+
+@Composable
+private fun Message(text: String) {
+  Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+}
+
+@PreviewLightDark
+@Composable
+private fun MainPreview() {
+  fun article(guid: String, read: Boolean) =
+    ArticleCard(
+      id = ArticleId(1, guid),
+      feedName = "Example News",
+      logoUrl = null,
+      title = "A headline that is long enough to need a second line on a phone",
+      summary = "The first sentence of the article, which is cut off after two lines when it runs on for longer than that.",
+      link = "https://example.com",
+      imageUrl = "https://example.com/image.png",
+      publishedAt = 0,
+      read = read
+    )
+  AppTheme {
+    MainView(
+      MainState(
+        loading = false,
+        hasFeeds = true,
+        folders = listOf("Security", "Tech News"),
+        days =
+          listOf(
+            DaySection(Day.TODAY, listOf(article("1", false), article("2", true))),
+            DaySection(Day.YESTERDAY, listOf(article("3", false)))
+          )
+      )
+    )
+  }
+}

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Feeds</title>
+  </head>
+  <body>
+    <outline text="US News" title="US News">
+      <outline type="rss" text="AP: U.S. News" title="AP: U.S. News" xmlUrl="https://flipboard.com/@associatedpress/u.s.-news-lhl4uphvz.rss" htmlUrl="https://apnews.com/us-news"/>
+      <outline type="rss" text="NPR News" title="NPR News" xmlUrl="https://feeds.npr.org/1001/rss.xml" htmlUrl="https://www.npr.org/sections/news/"/>
+      <outline type="rss" text="PBS News Hour" title="PBS News Hour" xmlUrl="https://www.pbs.org/newshour/feeds/rss/headlines" htmlUrl="https://www.pbs.org/newshour/"/>
+      <outline type="rss" text="The Hill" title="The Hill" xmlUrl="https://thehill.com/news/feed/" htmlUrl="https://thehill.com/"/>
+      <outline type="rss" text="Axios" title="Axios" xmlUrl="https://api.axios.com/feed/" htmlUrl="https://www.axios.com/"/>
+      <outline type="rss" text="CBS News: U.S." title="CBS News: U.S." xmlUrl="https://www.cbsnews.com/latest/rss/us" htmlUrl="https://www.cbsnews.com/us/"/>
+      <outline type="rss" text="ABC News: U.S." title="ABC News: U.S." xmlUrl="https://abcnews.com/abcnews/usheadlines" htmlUrl="https://abcnews.com/US"/>
+      <outline type="rss" text="NBC News" title="NBC News" xmlUrl="https://feeds.nbcnews.com/nbcnews/public/news" htmlUrl="https://www.nbcnews.com/"/>
+      <outline type="rss" text="New York Times: U.S." title="New York Times: U.S." xmlUrl="https://rss.nytimes.com/services/xml/rss/nyt/US.xml" htmlUrl="https://www.nytimes.com/section/us"/>
+      <outline type="rss" text="Washington Post: National" title="Washington Post: National" xmlUrl="https://feeds.washingtonpost.com/rss/national" htmlUrl="https://www.washingtonpost.com/national/"/>
+      <outline type="rss" text="WSJ: U.S. News" title="WSJ: U.S. News" xmlUrl="https://feeds.content.dowjones.io/public/rss/RSSUSnews" htmlUrl="https://www.wsj.com/us-news"/>
+      <outline type="rss" text="Fox News: U.S." title="Fox News: U.S." xmlUrl="https://moxie.foxnews.com/google-publisher/us.xml" htmlUrl="https://www.foxnews.com/us"/>
+      <outline type="rss" text="New York Post: U.S. News" title="New York Post: U.S. News" xmlUrl="https://nypost.com/us-news/feed/" htmlUrl="https://nypost.com/us-news/"/>
+      <outline type="rss" text="Washington Examiner" title="Washington Examiner" xmlUrl="https://www.washingtonexaminer.com/feed/" htmlUrl="https://www.washingtonexaminer.com/"/>
+      <outline type="rss" text="The Dispatch" title="The Dispatch" xmlUrl="https://thedispatch.com/feed/" htmlUrl="https://thedispatch.com/"/>
+    </outline>
+    <outline text="Security" title="Security">
+      <outline type="rss" text="Krebs on Security" title="Krebs on Security" xmlUrl="https://krebsonsecurity.com/feed/" htmlUrl="https://krebsonsecurity.com/"/>
+      <outline type="rss" text="Schneier on Security" title="Schneier on Security" xmlUrl="https://www.schneier.com/feed/atom/" htmlUrl="https://www.schneier.com/"/>
+      <outline type="rss" text="Project Zero" title="Project Zero" xmlUrl="https://projectzero.google/feed.xml" htmlUrl="https://projectzero.google/"/>
+      <outline type="rss" text="Trail of Bits Blog" title="Trail of Bits Blog" xmlUrl="https://blog.trailofbits.com/feed/" htmlUrl="https://blog.trailofbits.com/"/>
+      <outline type="rss" text="GitHub Security Lab" title="GitHub Security Lab" xmlUrl="https://github.blog/tag/github-security-lab/feed/" htmlUrl="https://github.blog/tag/github-security-lab/"/>
+      <outline type="rss" text="Troy Hunt" title="Troy Hunt" xmlUrl="https://www.troyhunt.com/rss/" htmlUrl="https://www.troyhunt.com/"/>
+      <outline type="rss" text="tl;dr sec" title="tl;dr sec" xmlUrl="https://tldrsec.com/feed.xml" htmlUrl="https://tldrsec.com/"/>
+      <outline type="rss" text="Risky Bulletin" title="Risky Bulletin" xmlUrl="https://news.risky.biz/rss/" htmlUrl="https://news.risky.biz/"/>
+      <outline type="rss" text="The Record" title="The Record" xmlUrl="https://therecord.media/feed/" htmlUrl="https://therecord.media/"/>
+      <outline type="rss" text="BleepingComputer" title="BleepingComputer" xmlUrl="https://www.bleepingcomputer.com/feed/" htmlUrl="https://www.bleepingcomputer.com/"/>
+      <outline type="rss" text="SecurityWeek" title="SecurityWeek" xmlUrl="https://www.securityweek.com/feed/" htmlUrl="https://www.securityweek.com/"/>
+      <outline type="rss" text="Dark Reading" title="Dark Reading" xmlUrl="https://www.darkreading.com/rss.xml" htmlUrl="https://www.darkreading.com/"/>
+      <outline type="rss" text="Ars Technica: Security" title="Ars Technica: Security" xmlUrl="https://arstechnica.com/security/feed/" htmlUrl="https://arstechnica.com/security/"/>
+      <outline type="rss" text="CISA Cybersecurity Advisories" title="CISA Cybersecurity Advisories" xmlUrl="https://www.cisa.gov/cybersecurity-advisories/all.xml" htmlUrl="https://www.cisa.gov/news-events/cybersecurity-advisories"/>
+      <outline type="rss" text="1Password Blog" title="1Password Blog" xmlUrl="https://1password.com/blog/index.xml" htmlUrl="https://1password.com/blog/"/>
+    </outline>
+    <outline text="AI &amp; Agents" title="AI &amp; Agents">
+      <outline type="rss" text="Simon Willison" title="Simon Willison" xmlUrl="https://simonwillison.net/atom/everything/" htmlUrl="https://simonwillison.net/"/>
+      <outline type="rss" text="Anthropic News (unofficial feed)" title="Anthropic News (unofficial feed)" xmlUrl="https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml" htmlUrl="https://www.anthropic.com/news"/>
+      <outline type="rss" text="Anthropic Engineering (unofficial feed)" title="Anthropic Engineering (unofficial feed)" xmlUrl="https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_engineering.xml" htmlUrl="https://www.anthropic.com/engineering"/>
+      <outline type="rss" text="Claude Code Releases" title="Claude Code Releases" xmlUrl="https://github.com/anthropics/claude-code/releases.atom" htmlUrl="https://github.com/anthropics/claude-code/releases"/>
+      <outline type="rss" text="OpenAI News" title="OpenAI News" xmlUrl="https://openai.com/news/rss.xml" htmlUrl="https://openai.com/news/"/>
+      <outline type="rss" text="Martin Fowler" title="Martin Fowler" xmlUrl="https://martinfowler.com/feed.atom" htmlUrl="https://martinfowler.com/"/>
+      <outline type="rss" text="Latent Space" title="Latent Space" xmlUrl="https://www.latent.space/feed" htmlUrl="https://www.latent.space/"/>
+      <outline type="rss" text="Import AI" title="Import AI" xmlUrl="https://importai.substack.com/feed" htmlUrl="https://importai.substack.com/"/>
+      <outline type="rss" text="Interconnects" title="Interconnects" xmlUrl="https://www.interconnects.ai/feed" htmlUrl="https://www.interconnects.ai/"/>
+      <outline type="rss" text="Hamel Husain" title="Hamel Husain" xmlUrl="https://hamel.dev/index.xml" htmlUrl="https://hamel.dev/"/>
+      <outline type="rss" text="Eugene Yan" title="Eugene Yan" xmlUrl="https://eugeneyan.com/rss/" htmlUrl="https://eugeneyan.com/"/>
+      <outline type="rss" text="Lil'Log (Lilian Weng)" title="Lil'Log (Lilian Weng)" xmlUrl="https://lilianweng.github.io/index.xml" htmlUrl="https://lilianweng.github.io/"/>
+      <outline type="rss" text="Hugging Face Blog" title="Hugging Face Blog" xmlUrl="https://huggingface.co/blog/feed.xml" htmlUrl="https://huggingface.co/blog"/>
+    </outline>
+    <outline text="Android &amp; Mobile" title="Android &amp; Mobile">
+      <outline type="rss" text="Android Developers Blog" title="Android Developers Blog" xmlUrl="https://developer.android.com/static/blog/atom.xml" htmlUrl="https://android-developers.googleblog.com/"/>
+      <outline type="rss" text="Kotlin Blog" title="Kotlin Blog" xmlUrl="https://blog.jetbrains.com/kotlin/feed/" htmlUrl="https://blog.jetbrains.com/kotlin/"/>
+      <outline type="rss" text="Android Weekly" title="Android Weekly" xmlUrl="https://androidweekly.net/rss.xml" htmlUrl="https://androidweekly.net/"/>
+      <outline type="rss" text="ProAndroidDev" title="ProAndroidDev" xmlUrl="https://proandroiddev.com/feed" htmlUrl="https://proandroiddev.com/"/>
+      <outline type="rss" text="Jake Wharton" title="Jake Wharton" xmlUrl="https://jakewharton.com/atom.xml" htmlUrl="https://jakewharton.com/"/>
+      <outline type="rss" text="Android Authority" title="Android Authority" xmlUrl="https://www.androidauthority.com/feed/" htmlUrl="https://www.androidauthority.com/"/>
+      <outline type="rss" text="Android Police" title="Android Police" xmlUrl="https://www.androidpolice.com/feed/" htmlUrl="https://www.androidpolice.com/"/>
+      <outline type="rss" text="9to5Google" title="9to5Google" xmlUrl="https://9to5google.com/feed/" htmlUrl="https://9to5google.com/"/>
+    </outline>
+    <outline text="Tech News" title="Tech News">
+      <outline type="rss" text="Ars Technica" title="Ars Technica" xmlUrl="https://feeds.arstechnica.com/arstechnica/index" htmlUrl="https://arstechnica.com/"/>
+      <outline type="rss" text="The Verge" title="The Verge" xmlUrl="https://www.theverge.com/rss/index.xml" htmlUrl="https://www.theverge.com/"/>
+      <outline type="rss" text="Tom's Hardware" title="Tom's Hardware" xmlUrl="https://www.tomshardware.com/feeds/all" htmlUrl="https://www.tomshardware.com/"/>
+      <outline type="rss" text="Phoronix" title="Phoronix" xmlUrl="https://www.phoronix.com/rss.php" htmlUrl="https://www.phoronix.com/"/>
+    </outline>
+    <outline text="Homelab &amp; RF" title="Homelab &amp; RF">
+      <outline type="rss" text="Jeff Geerling" title="Jeff Geerling" xmlUrl="https://www.jeffgeerling.com/blog.xml" htmlUrl="https://www.jeffgeerling.com/"/>
+      <outline type="rss" text="Raspberry Pi News" title="Raspberry Pi News" xmlUrl="https://www.raspberrypi.com/news/feed/" htmlUrl="https://www.raspberrypi.com/news/"/>
+      <outline type="rss" text="Cloudflare Blog" title="Cloudflare Blog" xmlUrl="https://blog.cloudflare.com/rss/" htmlUrl="https://blog.cloudflare.com/"/>
+      <outline type="rss" text="CNX Software" title="CNX Software" xmlUrl="https://www.cnx-software.com/feed/" htmlUrl="https://www.cnx-software.com/"/>
+      <outline type="rss" text="Hackaday" title="Hackaday" xmlUrl="https://hackaday.com/blog/feed/" htmlUrl="https://hackaday.com/"/>
+      <outline type="rss" text="RTL-SDR Blog" title="RTL-SDR Blog" xmlUrl="https://www.rtl-sdr.com/feed/" htmlUrl="https://www.rtl-sdr.com/"/>
+    </outline>
+    <outline text="3D Printing" title="3D Printing">
+      <outline type="rss" text="Bambu Lab Blog" title="Bambu Lab Blog" xmlUrl="https://blog.bambulab.com/rss/" htmlUrl="https://blog.bambulab.com/"/>
+      <outline type="rss" text="CNC Kitchen" title="CNC Kitchen" xmlUrl="https://www.cnckitchen.com/blog?format=rss" htmlUrl="https://www.cnckitchen.com/blog"/>
+      <outline type="rss" text="Tom's Hardware: 3D Printing" title="Tom's Hardware: 3D Printing" xmlUrl="https://www.tomshardware.com/feeds/tag/3d-printing" htmlUrl="https://www.tomshardware.com/3d-printing"/>
+    </outline>
+    <outline text="Motorcycles &amp; E-Bikes" title="Motorcycles &amp; E-Bikes">
+      <outline type="rss" text="ADV Pulse" title="ADV Pulse" xmlUrl="https://www.advpulse.com/feed/" htmlUrl="https://www.advpulse.com/"/>
+      <outline type="rss" text="Adventure Bike Rider" title="Adventure Bike Rider" xmlUrl="https://adventurebikerider.com/feed/" htmlUrl="https://adventurebikerider.com/"/>
+      <outline type="rss" text="ADVrider" title="ADVrider" xmlUrl="https://advrider.com/feed/" htmlUrl="https://advrider.com/"/>
+      <outline type="rss" text="Dirt Bike Magazine" title="Dirt Bike Magazine" xmlUrl="https://dirtbikemagazine.com/feed/" htmlUrl="https://dirtbikemagazine.com/"/>
+      <outline type="rss" text="Rider Magazine" title="Rider Magazine" xmlUrl="https://ridermagazine.com/feed/" htmlUrl="https://ridermagazine.com/"/>
+      <outline type="rss" text="Motorcycle Daily" title="Motorcycle Daily" xmlUrl="https://www.motorcycledaily.com/feed/" htmlUrl="https://www.motorcycledaily.com/"/>
+      <outline type="rss" text="Ultimate Motorcycling" title="Ultimate Motorcycling" xmlUrl="https://ultimatemotorcycling.com/feed/" htmlUrl="https://ultimatemotorcycling.com/"/>
+      <outline type="rss" text="webBikeWorld" title="webBikeWorld" xmlUrl="https://www.webbikeworld.com/feed/" htmlUrl="https://www.webbikeworld.com/"/>
+      <outline type="rss" text="Asphalt &amp; Rubber" title="Asphalt &amp; Rubber" xmlUrl="https://www.asphaltandrubber.com/feed/" htmlUrl="https://www.asphaltandrubber.com/"/>
+      <outline type="rss" text="Electrek" title="Electrek" xmlUrl="https://electrek.co/feed/" htmlUrl="https://electrek.co/"/>
+      <outline type="rss" text="Electric Bike Report" title="Electric Bike Report" xmlUrl="https://electricbikereport.com/feed/" htmlUrl="https://electricbikereport.com/"/>
+    </outline>
+    <outline text="Gaming" title="Gaming">
+      <outline type="rss" text="PC Gamer" title="PC Gamer" xmlUrl="https://www.pcgamer.com/rss/" htmlUrl="https://www.pcgamer.com/"/>
+      <outline type="rss" text="Rock Paper Shotgun" title="Rock Paper Shotgun" xmlUrl="https://www.rockpapershotgun.com/feed" htmlUrl="https://www.rockpapershotgun.com/"/>
+      <outline type="rss" text="Eurogamer" title="Eurogamer" xmlUrl="https://www.eurogamer.net/feed" htmlUrl="https://www.eurogamer.net/"/>
+      <outline type="rss" text="VGC" title="VGC" xmlUrl="https://www.videogameschronicle.com/feed/" htmlUrl="https://www.videogameschronicle.com/"/>
+      <outline type="rss" text="Xbox Wire" title="Xbox Wire" xmlUrl="https://news.xbox.com/en-us/feed/" htmlUrl="https://news.xbox.com/en-us/"/>
+      <outline type="rss" text="Pure Xbox" title="Pure Xbox" xmlUrl="https://www.purexbox.com/feeds/latest" htmlUrl="https://www.purexbox.com/"/>
+      <outline type="rss" text="TechPowerUp" title="TechPowerUp" xmlUrl="https://www.techpowerup.com/rss/news" htmlUrl="https://www.techpowerup.com/"/>
+    </outline>
+  </body>
+</opml>

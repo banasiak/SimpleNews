@@ -1,0 +1,68 @@
+# CLAUDE.md
+
+Notes for coding agents. The README describes what the app does and how to build it.
+
+## Build and test
+
+- Run `./gradlew :app:format`, then `./gradlew :app:check`, as two commands.
+- One test class: `./gradlew :app:testDebugUnitTest --tests "*FeedRepositoryTests*"`.
+- Lint should report no errors. Its "newer version" warnings for Kotlin are expected: Hilt's
+  annotation processor rejected Kotlin 2.5.0's metadata on 2026-12-19. Try again when Hilt is
+  bumped.
+- Room writes its schemas to `app/schemas/`. Commit them, because a later migration can only be
+  written and tested against the schema it starts from.
+
+## Architecture
+
+The app follows the `android-house-style` skill: one package per screen (`main/`, `settings/`), each
+with a `*State.kt`, a ViewModel and a Screen/View pair. `FeedRepository` is the only class the
+ViewModels and the worker use to reach feeds and articles.
+
+- **There are two databases because only one is backed up.** `feeds.db` holds the subscriptions.
+  `articles.db` holds articles, read marks and each feed's `FetchState`. If a backup restored an
+  ETag without the articles, the server would answer "not modified" and the list would stay empty.
+  So nothing that describes a past fetch belongs in `feeds.db`.
+- **`feeds.db` doesn't use a write-ahead log,** because the backup rules name that one file.
+- **A refresh saves a feed's articles before its ETag.** In the other order, a crash between the two
+  would lose the articles.
+- **An article with no usable date is dated when the app first sees it** (`dateGuessed`). Its row
+  stays after it's too old to show, for as long as the feed serves it. Otherwise it would come back
+  as new after every cleanup. A date in the future counts as unusable.
+- **The app's `OkHttpClient` refuses plain HTTP,** including a redirect to it, and Coil shares that
+  client. Feed and image addresses are upgraded to HTTPS in `common/WebUrl.kt`.
+- **Fetching runs entirely on the IO dispatcher, closing the response included.** On HTTP/2, closing
+  a response that wasn't fully read writes to the network, and Android ends an app that does that on
+  the main thread. The unit tests' server speaks HTTP/1.1 and never showed it.
+- **Links in a feed are untrusted.** `resolveWebUrl` lets through only `http` and `https`, so a feed
+  can't open another app with a scheme such as `intent:`.
+- **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.
+
+## Feeds in the wild
+
+Found by running the parser over a real list of feeds. Each has a unit test:
+
+- CISA writes two-digit years, and some feeds get the weekday wrong.
+- Hamel Husain's feed gives several articles the same guid and the site's home page as the link.
+- NBC lists some articles twice with the same guid and link.
+- Electrek escapes the `&` in image addresses twice.
+
+## Testing
+
+- `feedDatabase()` and `articleDatabase()` in the tests run real SQLite in memory. The DAOs use
+  `@Insert(REPLACE)` rather than `@Upsert`, because `@Upsert` reads the message of an Android
+  exception that the unit tests' stub `android.jar` leaves empty.
+- `app/src/test/resources/feeds.opml` is a Capy Reader export with the personal details removed. Keep
+  names, dates and private feed addresses out of it.
+- `parseOpml` ignores the case of attribute names, so a round trip through it can't show that an
+  export is valid. Check exports with a strict XML parser.
+- kxml2 is a test dependency only. It supplies the `XmlPullParser` that Android has built in.
+
+## Security audit, still to do
+
+The owner has asked for one later. Start with these:
+
+- RSS-Parser runs slow regular expressions over text from the feed, so a hostile feed can keep the
+  CPU busy and block every later refresh. A check in front of the library can be dodged, because the
+  library decodes the text first. The owner has decided to fix this upstream rather than replace the
+  library. If that stalls, the fallback is a parser of our own on jsoup.
+- Image downloads have no size limit of their own.

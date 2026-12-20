@@ -1,0 +1,43 @@
+# SimpleNews
+
+SimpleNews is a small RSS reader for Android. It shows yesterday's and today's articles from the
+feeds you follow, and nothing older. It runs on Android 10 and later.
+
+## What it does
+
+- Lists articles as cards with the feed's logo and name, the time, the headline, the start of the
+  article, and its image. Folder chips narrow the list to one folder.
+- Opens an article in a Chrome Custom Tab and grays out its card. A long press marks an article as
+  read or unread.
+- Updates every feed when you pull to refresh, and in the background as often as you choose. Android
+  treats the interval as a minimum, so an update can come later when the phone is idle.
+- Adds a feed from its own address or from a website that links to one.
+- Imports and exports OPML, including folders. Folders come only from an imported file, so a feed
+  added by its address has none and appears under "All".
+
+## Privacy and security
+
+- There's no account and no analytics. The app contacts only the feeds, their websites, and the
+  servers that host their images.
+- Every connection the app makes is HTTPS. An `http` feed address is changed to `https`, and the
+  feed fails if its server doesn't support that. Article links open in the browser unchanged.
+- Backups hold the feed list and the settings, not articles or read marks. A cloud backup happens
+  only when Android can encrypt it end to end.
+
+## Building
+
+You need JDK 21 and the Android SDK.
+
+```bash
+./gradlew :app:assembleDebug   # build a debug APK
+./gradlew :app:format          # fix code style
+./gradlew :app:check           # code style, lint and unit tests
+```
+
+Run `format` and `check` as separate commands, `format` first.
+
+## Built with
+
+Kotlin, Jetpack Compose, Navigation 3, Room, DataStore, WorkManager, Hilt, OkHttp, Coil, jsoup, and
+[RSS-Parser](https://github.com/prof18/RSS-Parser) by Marco Gomiero. The versions are in
+`gradle/libs.versions.toml`.

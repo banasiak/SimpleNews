@@ -1,0 +1,144 @@
+package com.banasiak.android.simplenews.main
+
+import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
+import com.banasiak.android.simplenews.MainDispatcherRule
+import com.banasiak.android.simplenews.data.Article
+import com.banasiak.android.simplenews.data.ArticleId
+import com.banasiak.android.simplenews.data.Feed
+import com.banasiak.android.simplenews.data.FeedRepository
+import com.banasiak.android.simplenews.data.FetchState
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.amshove.kluent.shouldBeEqualTo
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+
+@ExtendWith(MainDispatcherRule::class)
+class MainViewModelTests {
+  private val zone = ZoneId.of("America/Denver")
+  private val clock = mockk<Clock> { every { zone } returns this@MainViewModelTests.zone }
+  private val feeds =
+    MutableStateFlow(listOf(Feed(1, "https://a.com", "A", folder = "News"), Feed(2, "https://b.com", "B", folder = "Tech")))
+  private val articles =
+    MutableStateFlow(
+      listOf(
+        article(1, "late", "2026-12-20T05:00:00Z"),
+        article(2, "early", "2026-12-19T07:00:00Z", read = true),
+        article(1, "before midnight", "2026-12-19T06:59:00Z")
+      )
+    )
+  private val repository =
+    mockk<FeedRepository>(relaxed = true) {
+      every { feeds } returns this@MainViewModelTests.feeds
+      every { fetchStates } returns MutableStateFlow(mapOf(1L to FetchState(1, logoUrl = "https://a.com/i.png")))
+      every { refreshing } returns MutableStateFlow(false)
+      every { articlesSince(any()) } returns articles
+    }
+
+  init {
+    every { clock.instant() } returns Instant.parse("2026-12-20T06:00:00Z")
+  }
+
+  private fun article(feedId: Long, guid: String, at: String, read: Boolean = false) =
+    Article(feedId, guid, guid, null, "https://example.com/$guid", null, Instant.parse(at).toEpochMilli(), read = read)
+
+  private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) = MainViewModel(saved, repository, clock, Dispatchers.Unconfined)
+
+  private fun MainViewModel.shown() = stateFlow.value.days.map { section -> section.day to section.articles.map { it.title } }
+
+  @Test
+  fun `splits the days at local midnight`() =
+    runTest {
+      val vm = viewModel()
+      vm.shown() shouldBeEqualTo listOf(Day.TODAY to listOf("late", "early"), Day.YESTERDAY to listOf("before midnight"))
+      vm.stateFlow.value.folders shouldBeEqualTo listOf("News", "Tech")
+      vm.stateFlow.value.days.first().articles.first().run {
+        feedName shouldBeEqualTo "A"
+        logoUrl shouldBeEqualTo "https://a.com/i.png"
+      }
+    }
+
+  @Test
+  fun `coming back the next day moves the window`() =
+    runTest {
+      val vm = viewModel()
+      every { clock.instant() } returns Instant.parse("2026-12-20T07:30:00Z")
+      vm.postAction(MainAction.Resume)
+      verify { repository.articlesSince(Instant.parse("2026-12-19T07:00:00Z")) }
+      vm.shown().first() shouldBeEqualTo (Day.YESTERDAY to listOf("late", "early", "before midnight"))
+    }
+
+  @Test
+  fun `a folder filters the list, and is saved`() =
+    runTest {
+      val saved = SavedStateHandle()
+      viewModel(saved).postAction(MainAction.SelectFolder("Tech"))
+      viewModel(saved).run {
+        stateFlow.value.folder shouldBeEqualTo "Tech"
+        shown() shouldBeEqualTo listOf(Day.TODAY to listOf("early"))
+      }
+    }
+
+  @Test
+  fun `a folder that is gone falls back to all`() =
+    runTest {
+      val vm = viewModel()
+      vm.postAction(MainAction.SelectFolder("Tech"))
+      feeds.value = feeds.value.take(1)
+      vm.stateFlow.value.folder shouldBeEqualTo null
+    }
+
+  @Test
+  fun `opening an article marks it read`() =
+    runTest {
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(MainAction.OpenArticle(vm.stateFlow.value.days[0].articles[0]))
+        awaitItem() shouldBeEqualTo MainEffect.OpenUrl("https://example.com/late")
+        coVerify { repository.setRead(listOf(ArticleId(1, "late")), true) }
+      }
+    }
+
+  @Test
+  fun `a long press switches the read mark`() =
+    runTest {
+      val vm = viewModel()
+      vm.postAction(MainAction.ToggleRead(vm.stateFlow.value.days[0].articles[1]))
+      coVerify { repository.setRead(listOf(ArticleId(2, "early")), false) }
+    }
+
+  @Test
+  fun `mark all covers the folder on screen, and undo leaves earlier read marks`() =
+    runTest {
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(MainAction.MarkAllRead)
+        val marked = listOf(ArticleId(1, "late"), ArticleId(1, "before midnight"))
+        awaitItem() shouldBeEqualTo MainEffect.ShowMarkedRead(marked)
+        coVerify { repository.setRead(marked, true) }
+        vm.postAction(MainAction.UndoMarkAllRead(marked))
+        coVerify { repository.setRead(marked, false) }
+      }
+    }
+
+  @Test
+  fun `a refresh that fails says so`() =
+    runTest {
+      coEvery { repository.refresh() } returns false
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(MainAction.Refresh)
+        awaitItem() shouldBeEqualTo MainEffect.ShowRefreshFailed
+      }
+    }
+}

@@ -1,0 +1,14 @@
+package com.banasiak.android.simplenews.ui.theme
+
+import androidx.compose.ui.unit.dp
+
+object Dimen {
+  val large = 24.dp
+  val medium = 16.dp
+  val small = 8.dp
+  val xsmall = 4.dp
+
+  val maxContent = 720.dp
+  val logo = 16.dp
+  val articleImage = 80.dp
+}

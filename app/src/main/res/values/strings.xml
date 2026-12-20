@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">SimpleNews</string>
+  <string name="back">Back</string>
+  <string name="cancel">Cancel</string>
+  <string name="undo">Undo</string>
+  <string name="settings">Settings</string>
+
+  <string name="today">Today</string>
+  <string name="yesterday">Yesterday</string>
+  <string name="all_folders">All</string>
+  <string name="mark_all_read">Mark all as read</string>
+  <string name="mark_read">Mark as read</string>
+  <string name="mark_unread">Mark as unread</string>
+  <string name="read">Read</string>
+  <string name="no_feeds">Add some feeds in Settings, or import an OPML file from another reader.</string>
+  <string name="open_settings">Open Settings</string>
+  <string name="no_articles">Nothing new since yesterday. Pull down to check again.</string>
+  <string name="refresh_failed">Couldn\'t update any feeds. Check your connection and try again.</string>
+  <string name="no_browser">No app on this phone can open the article.</string>
+  <plurals name="marked_read">
+    <item quantity="one">Marked %d article as read</item>
+    <item quantity="other">Marked %d articles as read</item>
+  </plurals>
+
+  <string name="background_updates">Background updates</string>
+  <string name="update_interval">Update feeds</string>
+  <string name="interval_manual">Only when I pull to refresh</string>
+  <string name="interval_30_minutes">Every 30 minutes</string>
+  <string name="interval_1_hour">Every hour</string>
+  <string name="interval_4_hours">Every 4 hours</string>
+  <string name="interval_8_hours">Every 8 hours</string>
+  <string name="interval_16_hours">Every 16 hours</string>
+  <string name="interval_24_hours">Every 24 hours</string>
+  <string name="wifi_only">Only on Wi-Fi</string>
+  <string name="wifi_only_summary">Skips updates on mobile data and metered Wi-Fi</string>
+
+  <string name="feeds">Feeds</string>
+  <string name="add_feed">Add a feed</string>
+  <string name="add">Add</string>
+  <string name="feed_address">Website or feed address</string>
+  <string name="remove_feed">Remove %s</string>
+  <string name="no_folder">No folder</string>
+  <string name="import_opml">Import</string>
+  <string name="export_opml">Export</string>
+  <string name="opml_title">SimpleNews feeds</string>
+  <string name="opml_file_name" translatable="false">simplenews.opml</string>
+  <string name="added">Added %s</string>
+  <string name="removed">Removed %s</string>
+  <string name="import_failed">Couldn\'t read that file. Choose an OPML file.</string>
+  <string name="export_failed">Couldn\'t save the file.</string>
+  <string name="nothing_imported">No new feeds in that file</string>
+  <plurals name="imported">
+    <item quantity="one">Added %d feed</item>
+    <item quantity="other">Added %d feeds</item>
+  </plurals>
+  <plurals name="exported">
+    <item quantity="one">Exported %d feed</item>
+    <item quantity="other">Exported %d feeds</item>
+  </plurals>
+
+  <string name="add_error_invalid_url">That isn\'t a web address.</string>
+  <string name="add_error_duplicate">You already have this feed.</string>
+  <string name="add_error_offline">Couldn\'t connect. Check the address and your connection.</string>
+  <string name="add_error_not_found">There\'s no page at that address.</string>
+  <string name="add_error_server">The website returned an error. Try again later.</string>
+  <string name="add_error_too_large">That page is too large to be a feed.</string>
+  <string name="add_error_not_a_feed">Couldn\'t find a feed there.</string>
+  <string name="feed_error_offline">Couldn\'t connect at the last update</string>
+  <string name="feed_error_not_found">This feed no longer exists at its address</string>
+  <string name="feed_error_server">The website returned an error at the last update</string>
+  <string name="feed_error_too_large">This feed is too large to load</string>
+  <string name="feed_error_not_a_feed">The address no longer returns a feed</string>
+</resources>

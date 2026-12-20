@@ -1,0 +1,296 @@
+package com.banasiak.android.simplenews.data
+
+import com.banasiak.android.simplenews.articleDatabase
+import com.banasiak.android.simplenews.feed.FeedFetcher
+import com.banasiak.android.simplenews.feed.FetchResult
+import com.banasiak.android.simplenews.feed.RssFeedParser
+import com.banasiak.android.simplenews.feedDatabase
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.amshove.kluent.shouldBeEqualTo
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+class FeedRepositoryTests {
+  private val feedDatabase = feedDatabase()
+  private val articleDatabase = articleDatabase()
+  private val articles = articleDatabase.articleDao()
+  private val fetcher = mockk<FeedFetcher>()
+  private val now = Instant.parse("2026-12-19T18:00:00Z")
+  private val repository =
+    FeedRepository(feedDatabase.feedDao(), articles, fetcher, RssFeedParser(), Clock.fixed(now, ZoneOffset.UTC), Dispatchers.Unconfined)
+
+  @AfterEach
+  fun close() {
+    feedDatabase.close()
+    articleDatabase.close()
+  }
+
+  private fun success(body: String, url: String = "https://example.com/feed", etag: String? = null) =
+    FetchResult.Success(
+      body,
+      url,
+      etag,
+      null
+    )
+
+  private fun rss(vararg dates: String) =
+    "<rss><channel><title>Example</title><link>https://example.com</link>" +
+      dates.joinToString("") { "<item><title>$it</title><link>https://example.com/${it.hashCode()}</link><pubDate>$it</pubDate></item>" } +
+      "</channel></rss>"
+
+  private suspend fun shown() = repository.articlesSince(Instant.parse("2026-12-18T00:00:00Z")).first()
+
+  @Test
+  fun `adding a feed saves its articles`() =
+    runTest {
+      coEvery { fetcher.fetch("https://example.com/feed") } returns success(rss("2026-12-19T10:00:00Z", "2026-12-10T10:00:00Z"))
+      repository.add("example.com/feed") shouldBeEqualTo AddResult.Added("Example")
+      shown().single().publishedAt shouldBeEqualTo Instant.parse("2026-12-19T10:00:00Z").toEpochMilli()
+      repository.add("http://example.com/feed") shouldBeEqualTo AddResult.Duplicate
+    }
+
+  @Test
+  fun `adding a website finds its feed`() =
+    runTest {
+      val page = """<html><head><link rel="alternate" type="application/rss+xml" href="/feed"></head></html>"""
+      coEvery { fetcher.fetch("https://example.com/") } returns success(page, "https://example.com/")
+      coEvery { fetcher.fetch("https://example.com/feed") } returns success(rss())
+      repository.add("example.com") shouldBeEqualTo AddResult.Added("Example")
+      repository.allFeeds().single().url shouldBeEqualTo "https://example.com/feed"
+    }
+
+  @Test
+  fun `a page without a feed is not added`() =
+    runTest {
+      coEvery { fetcher.fetch(any()) } returns success("<html><p>Hi</p></html>")
+      repository.add("example.com") shouldBeEqualTo AddResult.Failed(FetchError.NOT_A_FEED)
+      repository.add("nonsense") shouldBeEqualTo AddResult.InvalidUrl
+      repository.allFeeds() shouldBeEqualTo emptyList()
+    }
+
+  @Test
+  fun `one failed feed does not stop the others`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/", title = "A"), Feed(url = "https://b.com/", title = "B"))) shouldBeEqualTo 2
+      coEvery { fetcher.fetch("https://a.com/", any(), any()) } returns FetchResult.Failure(FetchError.SERVER)
+      coEvery { fetcher.fetch("https://b.com/", any(), any()) } returns success(rss("2026-12-19T10:00:00Z"))
+      repository.refresh() shouldBeEqualTo true
+      shown().size shouldBeEqualTo 1
+      repository.fetchStates.first().values.map { it.error } shouldBeEqualTo listOf(FetchError.SERVER, null)
+    }
+
+  @Test
+  fun `a refresh reports when everything failed`() =
+    runTest {
+      repository.refresh() shouldBeEqualTo true
+      repository.import(listOf(Feed(url = "https://a.com/", title = "A")))
+      coEvery { fetcher.fetch(any(), any(), any()) } returns FetchResult.Failure(FetchError.OFFLINE)
+      repository.refresh() shouldBeEqualTo false
+      repository.refreshing.first() shouldBeEqualTo false
+    }
+
+  @Test
+  fun `a page that is not a feed doesn't save its ETag`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/", title = "A")))
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success("<html></html>", etag = "bad")
+      repository.refresh() shouldBeEqualTo false
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss(), etag = "good")
+      repository.refresh()
+      repository.refresh()
+      coVerify(exactly = 0) { fetcher.fetch(any(), "bad", any()) }
+      coVerify(exactly = 1) { fetcher.fetch(any(), "good", any()) }
+    }
+
+  @Test
+  fun `a future date counts as now, and stays put`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/", title = "A")))
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss("2027-01-01T00:00:00Z"))
+      repository.refresh()
+      shown().single().publishedAt shouldBeEqualTo now.toEpochMilli()
+    }
+
+  @Test
+  fun `removing a feed takes its articles, and undo brings back both`() =
+    runTest {
+      coEvery { fetcher.fetch(any()) } returns success(rss("2026-12-19T10:00:00Z"))
+      repository.add("example.com/feed")
+      repository.setRead(shown().map { it.id }, true)
+      val before = shown()
+
+      val removed = repository.remove(repository.allFeeds().single())!!
+      shown() shouldBeEqualTo emptyList()
+
+      repository.restore(removed)
+      shown() shouldBeEqualTo before
+      repository.allFeeds() shouldBeEqualTo listOf(removed.feed)
+    }
+
+  @Test
+  fun `logos come from the website, then from the feed`() =
+    runTest {
+      repository.import(
+        listOf(Feed(url = "https://a.com/f", title = "A", siteUrl = "https://a.com/"), Feed(url = "https://b.com/f", title = "B"))
+      )
+      val body = rss().replace("<link>", "<image><url>https://example.com/feed.png</url></image><link>")
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(body)
+      repository.refresh()
+      coEvery { fetcher.fetch("https://a.com/") } returns success("""<link rel="icon" href="/i.png">""", "https://a.com/")
+      repository.refreshLogos()
+      repository.refreshLogos()
+      repository.fetchStates.first().values.map { it.logoUrl } shouldBeEqualTo listOf("https://a.com/i.png", "https://example.com/feed.png")
+      coVerify(exactly = 1) { fetcher.fetch("https://a.com/") }
+    }
+
+  private val a = Feed(url = "https://a.com/f", title = "A", siteUrl = "https://site.com/")
+
+  private fun item(title: String, guid: String) =
+    "<item><guid>$guid</guid><title>$title</title><link>https://a.com/$title</link><pubDate>2026-12-19T10:00:00Z</pubDate></item>"
+
+  private fun channel(content: String) = "<rss><channel><title>T</title><link>https://a.com/</link>$content</channel></rss>"
+
+  private suspend fun state() = repository.fetchStates.first().values.first()
+
+  @Test
+  fun `a read article stays read and single when its shared guid is no longer shared`() =
+    runTest {
+      repository.import(listOf(a))
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(channel(item("one", "G") + item("two", "G")))
+      repository.refresh()
+      repository.setRead(shown().map { it.id }, true)
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(channel(item("two", "G")))
+      repeat(2) { repository.refresh() }
+      shown().filter { it.title == "two" }.map { it.read } shouldBeEqualTo listOf(true)
+    }
+
+  @Test
+  fun `a logo search and a refresh do not undo each other`() =
+    runTest {
+      repository.import(listOf(a))
+      coEvery { fetcher.fetch(a.url, any(), any()) } returns success(rss(), etag = "1")
+      coEvery { fetcher.fetch("https://site.com/") } returns success("""<link rel="icon" href="/i.png">""", "https://site.com/")
+      repository.refresh()
+      coEvery { fetcher.fetch(a.url, any(), any()) } coAnswers {
+        repository.refreshLogos()
+        success(rss(), etag = "2")
+      }
+      repository.refresh()
+      state().run { logoUrl to etag } shouldBeEqualTo ("https://site.com/i.png" to "2")
+    }
+
+  @Test
+  fun `a website that fails is tried again the next day, not in a month`() =
+    runTest {
+      repository.import(listOf(a))
+      coEvery { fetcher.fetch(a.url, any(), any()) } returns success(rss())
+      coEvery { fetcher.fetch("https://site.com/") } returns FetchResult.Failure(FetchError.OFFLINE)
+      repository.refresh()
+      repeat(2) { repository.refreshLogos() }
+      coVerify(exactly = 1) { fetcher.fetch("https://site.com/") }
+      val tomorrow =
+        FeedRepository(
+          feedDatabase.feedDao(),
+          articles,
+          fetcher,
+          RssFeedParser(),
+          Clock.fixed(now.plusSeconds(86_400), ZoneOffset.UTC),
+          Dispatchers.Unconfined
+        )
+      tomorrow.refreshLogos()
+      coVerify(exactly = 2) { fetcher.fetch("https://site.com/") }
+    }
+
+  @Test
+  fun `the image a feed names is better than a guessed favicon`() =
+    runTest {
+      repository.import(listOf(a, Feed(url = "https://b.com/f", title = "B", siteUrl = "https://site.com/")))
+      coEvery { fetcher.fetch(a.url, any(), any()) } returns success(channel("<image><url>https://a.com/real.png</url></image>"))
+      coEvery { fetcher.fetch("https://b.com/f", any(), any()) } returns success(rss())
+      coEvery { fetcher.fetch("https://site.com/") } returns success("<p>no icons", "https://site.com/")
+      repository.refresh()
+      repository.refreshLogos()
+      repository.fetchStates.first().values.map { it.logoUrl } shouldBeEqualTo
+        listOf("https://a.com/real.png", "https://site.com/favicon.ico")
+    }
+
+  @Test
+  fun `removing a feed twice gives nothing the second time`() =
+    runTest {
+      repository.import(listOf(a))
+      val feed = repository.allFeeds().single()
+      repository.remove(feed)?.feed shouldBeEqualTo feed
+      repository.remove(feed) shouldBeEqualTo null
+    }
+
+  @Test
+  fun `an imported feed learns its name and website, but keeps a name it has`() =
+    runTest {
+      repository.import(listOf(Feed(url = a.url, title = a.url), Feed(url = "https://b.com/f", title = "Mine")))
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss())
+      repository.refresh()
+      repository.allFeeds().map { it.title to it.siteUrl } shouldBeEqualTo
+        listOf("Example" to "https://example.com/", "Mine" to "https://example.com/")
+    }
+
+  @Test
+  fun `imported folders use the case of the ones already there`() =
+    runTest {
+      repository.import(listOf(a.copy(folder = "News")))
+      repository.import(
+        listOf("news", "Tech", "TECH").mapIndexed { i, folder ->
+          Feed(url = "https://$i.com/", title = "$i", folder = folder)
+        }
+      )
+      repository.allFeeds().map { it.folder }.distinct() shouldBeEqualTo listOf("News", "Tech")
+    }
+
+  private suspend fun serve(vararg items: String) {
+    coEvery { fetcher.fetch(a.url, any(), any()) } returns success(channel(items.joinToString("")))
+    repository.refresh()
+  }
+
+  private suspend fun readMarks() = shown().map { it.title to it.read }.toSet()
+
+  @Test
+  fun `a new issue with the same link and headline is unread`() =
+    runTest {
+      repository.import(listOf(a))
+      serve(item("brief", "19"))
+      repository.setRead(shown().map { it.id }, true)
+      serve(item("brief", "20"))
+      shown().map { it.guid to it.read }.toSet() shouldBeEqualTo setOf("19" to true, "20" to false)
+    }
+
+  @Test
+  fun `an article does not take over the guid and read mark of another`() =
+    runTest {
+      repository.import(listOf(a))
+      serve(item("one", "G"))
+      repository.setRead(shown().map { it.id }, true)
+      serve(item("two", "G"), item("one", "G"))
+      readMarks() shouldBeEqualTo setOf("one" to true, "two" to false)
+      serve(item("two", "G"))
+      shown().size shouldBeEqualTo 2
+      readMarks() shouldBeEqualTo setOf("one" to true, "two" to false)
+      repeat(2) { serve(item("three", "G")) }
+      shown().size shouldBeEqualTo 3
+      readMarks() shouldBeEqualTo setOf("one" to true, "two" to false, "three" to false)
+    }
+
+  @Test
+  fun `an imported folder prefers the exact name`() =
+    runTest {
+      feedDatabase.feedDao().insert(listOf("News", "news").map { Feed(url = "https://$it.com/", title = it, folder = it) })
+      repository.import(listOf(a.copy(folder = "News")))
+      repository.allFeeds().first { it.title == "A" }.folder shouldBeEqualTo "News"
+    }
+}

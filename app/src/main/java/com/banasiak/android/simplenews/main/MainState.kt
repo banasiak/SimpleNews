@@ -1,0 +1,67 @@
+package com.banasiak.android.simplenews.main
+
+import android.os.Parcelable
+import com.banasiak.android.simplenews.data.ArticleId
+import kotlinx.parcelize.IgnoredOnParcel
+import kotlinx.parcelize.Parcelize
+
+@Parcelize
+data class MainState(
+  // null shows every folder
+  val folder: String? = null,
+  @IgnoredOnParcel val loading: Boolean = true,
+  @IgnoredOnParcel val refreshing: Boolean = false,
+  @IgnoredOnParcel val hasFeeds: Boolean = false,
+  @IgnoredOnParcel val folders: List<String> = emptyList(),
+  @IgnoredOnParcel val days: List<DaySection> = emptyList()
+) : Parcelable {
+  val hasUnread: Boolean get() = days.any { section -> section.articles.any { !it.read } }
+
+  override fun toString(): String =
+    "MainState(folder=$folder, loading=$loading, refreshing=$refreshing, hasFeeds=$hasFeeds, " +
+      "folders=${folders.size}, articles=${days.sumOf { it.articles.size }})"
+}
+
+enum class Day { TODAY, YESTERDAY }
+
+data class DaySection(val day: Day, val articles: List<ArticleCard>)
+
+data class ArticleCard(
+  val id: ArticleId,
+  val feedName: String,
+  val logoUrl: String?,
+  val title: String,
+  val summary: String?,
+  val link: String,
+  val imageUrl: String?,
+  val publishedAt: Long,
+  val read: Boolean
+)
+
+sealed class MainAction {
+  data object Resume : MainAction()
+
+  data object Refresh : MainAction()
+
+  data class SelectFolder(val folder: String?) : MainAction()
+
+  data class OpenArticle(val article: ArticleCard) : MainAction()
+
+  data class ToggleRead(val article: ArticleCard) : MainAction()
+
+  data object MarkAllRead : MainAction()
+
+  data class UndoMarkAllRead(val ids: List<ArticleId>) : MainAction()
+
+  data object TapSettings : MainAction()
+}
+
+sealed class MainEffect {
+  data class OpenUrl(val url: String) : MainEffect()
+
+  data class ShowMarkedRead(val ids: List<ArticleId>) : MainEffect()
+
+  data object ShowRefreshFailed : MainEffect()
+
+  data object ToSettings : MainEffect()
+}
