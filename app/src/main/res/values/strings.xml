@@ -13,6 +13,9 @@
   <string name="mark_read">Mark as read</string>
   <string name="mark_unread">Mark as unread</string>
   <string name="read">Read</string>
+  <string name="hide_read">Hide read articles</string>
+  <string name="show_read">Show read articles</string>
+  <string name="caught_up">You\'re all caught up. Pull down to check for new articles.</string>
   <string name="no_feeds">You don\'t follow any feeds yet. Add one, or import an OPML file from another reader.</string>
   <string name="add_feeds">Add feeds</string>
   <string name="no_articles">Nothing new since yesterday. Pull down to check again.</string>

@@ -8,6 +8,7 @@ import com.banasiak.android.simplenews.data.ArticleId
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.FetchState
+import com.banasiak.android.simplenews.data.SettingsStore
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -45,6 +46,13 @@ class MainViewModelTests {
       every { articlesSince(any()) } returns articles
     }
 
+  private val hideRead = MutableStateFlow(false)
+  private val settings =
+    mockk<SettingsStore> {
+      every { hideRead } returns this@MainViewModelTests.hideRead
+      coEvery { setHideRead(any()) } answers { this@MainViewModelTests.hideRead.value = firstArg() }
+    }
+
   init {
     every { clock.instant() } returns Instant.parse("2026-12-20T06:00:00Z")
   }
@@ -52,7 +60,14 @@ class MainViewModelTests {
   private fun article(feedId: Long, guid: String, at: String, read: Boolean = false) =
     Article(feedId, guid, guid, null, "https://example.com/$guid", null, Instant.parse(at).toEpochMilli(), read = read)
 
-  private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) = MainViewModel(saved, repository, clock, Dispatchers.Unconfined)
+  private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) =
+    MainViewModel(
+      saved,
+      repository,
+      settings,
+      clock,
+      Dispatchers.Unconfined
+    )
 
   private fun MainViewModel.shown() = stateFlow.value.days.map { section -> section.day to section.articles.map { it.title } }
 
@@ -132,6 +147,29 @@ class MainViewModelTests {
         vm.postAction(MainAction.UndoMarkAllRead(marked))
         coVerify { repository.setRead(marked, false) }
       }
+    }
+
+  @Test
+  fun `hiding read articles leaves the unread ones, and can be turned off`() =
+    runTest {
+      val vm = viewModel()
+      vm.postAction(MainAction.ToggleHideRead)
+      vm.shown() shouldBeEqualTo listOf(Day.TODAY to listOf("late"), Day.YESTERDAY to listOf("before midnight"))
+      vm.stateFlow.value.caughtUp shouldBeEqualTo false
+      vm.postAction(MainAction.ToggleHideRead)
+      vm.shown().first() shouldBeEqualTo (Day.TODAY to listOf("late", "early"))
+    }
+
+  @Test
+  fun `with read articles hidden, only a list that was all read counts as caught up`() =
+    runTest {
+      hideRead.value = true
+      val vm = viewModel()
+      vm.postAction(MainAction.SelectFolder("Tech"))
+      vm.shown() shouldBeEqualTo emptyList()
+      vm.stateFlow.value.caughtUp shouldBeEqualTo true
+      articles.value = emptyList()
+      vm.stateFlow.value.caughtUp shouldBeEqualTo false
     }
 
   @Test

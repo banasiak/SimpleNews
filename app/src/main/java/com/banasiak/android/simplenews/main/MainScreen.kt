@@ -153,6 +153,12 @@ fun MainView(
       TopAppBar(
         title = { Text(stringResource(R.string.app_name)) },
         actions = {
+          IconButton(onClick = { postAction(MainAction.ToggleHideRead) }) {
+            Icon(
+              painterResource(if (state.hideRead) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+              stringResource(if (state.hideRead) R.string.show_read else R.string.hide_read)
+            )
+          }
           IconButton(onClick = { postAction(MainAction.MarkAllRead) }, enabled = state.hasUnread) {
             Icon(painterResource(R.drawable.ic_done_all), stringResource(R.string.mark_all_read))
           }
@@ -235,13 +241,17 @@ private fun ArticleList(state: MainState, bottomPadding: Dp, postAction: (MainAc
     contentPadding = PaddingValues(start = Dimen.medium, end = Dimen.medium, bottom = bottomPadding + Dimen.medium)
   ) {
     if (state.days.isEmpty()) {
-      item { Box(Modifier.fillParentMaxSize()) { Centered { Message(stringResource(R.string.no_articles)) } } }
+      item {
+        Box(Modifier.fillParentMaxSize()) {
+          Centered { Message(stringResource(if (state.caughtUp) R.string.caught_up else R.string.no_articles)) }
+        }
+      }
     }
     state.days.forEach { section ->
       stickyHeader(key = section.day.name, contentType = "day") { DayHeader(section.day) }
       items(section.articles, key = { "${it.id.feedId} ${it.id.guid}" }, contentType = { "article" }) { article ->
         val time = remember(timeFormat, article.publishedAt) { timeFormat.format(Date(article.publishedAt)) }
-        ArticleItem(article, time, postAction)
+        ArticleItem(article, time, postAction, if (state.hideRead) Modifier.animateItem() else Modifier)
       }
     }
   }
@@ -264,7 +274,7 @@ private fun DayHeader(day: Day) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ArticleItem(article: ArticleCard, time: String, postAction: (MainAction) -> Unit) {
+private fun ArticleItem(article: ArticleCard, time: String, postAction: (MainAction) -> Unit, modifier: Modifier = Modifier) {
   val readLabel = stringResource(R.string.read)
   val container by
     animateColorAsState(
@@ -274,7 +284,7 @@ private fun ArticleItem(article: ArticleCard, time: String, postAction: (MainAct
   SwipeToRead(
     read = article.read,
     onSwipe = { postAction(MainAction.ToggleRead(article)) },
-    modifier = Modifier.widthIn(max = Dimen.maxContent).fillMaxWidth()
+    modifier = modifier.widthIn(max = Dimen.maxContent).fillMaxWidth()
   ) {
     Card(
       colors = CardDefaults.cardColors(containerColor = container),

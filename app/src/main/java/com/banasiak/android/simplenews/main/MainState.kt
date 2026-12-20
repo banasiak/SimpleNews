@@ -13,13 +13,16 @@ data class MainState(
   @IgnoredOnParcel val refreshing: Boolean = false,
   @IgnoredOnParcel val hasFeeds: Boolean = false,
   @IgnoredOnParcel val folders: List<String> = emptyList(),
-  @IgnoredOnParcel val days: List<DaySection> = emptyList()
+  @IgnoredOnParcel val days: List<DaySection> = emptyList(),
+  @IgnoredOnParcel val hideRead: Boolean = false,
+  // true if the list is empty only because every article in it was read
+  @IgnoredOnParcel val caughtUp: Boolean = false
 ) : Parcelable {
   val hasUnread: Boolean get() = days.any { section -> section.articles.any { !it.read } }
 
   override fun toString(): String =
     "MainState(folder=$folder, loading=$loading, refreshing=$refreshing, hasFeeds=$hasFeeds, " +
-      "folders=${folders.size}, articles=${days.sumOf { it.articles.size }})"
+      "folders=${folders.size}, articles=${days.sumOf { it.articles.size }}, hideRead=$hideRead, caughtUp=$caughtUp)"
 }
 
 enum class Day { TODAY, YESTERDAY }
@@ -48,6 +51,8 @@ sealed class MainAction {
   data class OpenArticle(val article: ArticleCard) : MainAction()
 
   data class ToggleRead(val article: ArticleCard) : MainAction()
+
+  data object ToggleHideRead : MainAction()
 
   data object MarkAllRead : MainAction()
 

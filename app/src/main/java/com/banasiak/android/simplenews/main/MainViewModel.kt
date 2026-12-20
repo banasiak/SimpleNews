@@ -10,6 +10,7 @@ import com.banasiak.android.simplenews.data.ArticleId
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.FetchState
+import com.banasiak.android.simplenews.data.SettingsStore
 import com.banasiak.android.simplenews.data.id
 import com.banasiak.android.simplenews.data.logo
 import com.banasiak.android.simplenews.extensions.restore
@@ -37,6 +38,7 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
   private val savedState: SavedStateHandle,
   private val repository: FeedRepository,
+  private val settings: SettingsStore,
   private val clock: Clock,
   @param:DefaultDispatcher private val dispatcher: CoroutineDispatcher
 ) : ViewModel() {
@@ -60,11 +62,19 @@ class MainViewModel @Inject constructor(
   init {
     viewModelScope.launch {
       val articles = windowStart.flatMapLatest { start -> repository.articlesSince(start).map { start to it } }
-      combine(articles, repository.feeds, repository.fetchStates, folder) { (start, articles), feeds, fetchStates, folder ->
+      combine(
+        articles,
+        repository.feeds,
+        repository.fetchStates,
+        folder,
+        settings.hideRead
+      ) { (start, articles), feeds, fetchStates, folder, hideRead ->
         val folders = feeds.mapNotNull { it.folder }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
         // a folder disappears when its last feed is removed
         val selected = folder?.takeIf { it in folders }
-        Content(selected, folders, feeds.isNotEmpty(), days(start, articles, feeds, fetchStates, selected))
+        val all = days(start, articles, feeds, fetchStates, selected)
+        val days = if (hideRead) all.unread() else all
+        Content(selected, folders, feeds.isNotEmpty(), days, hideRead, caughtUp = days.isEmpty() && all.isNotEmpty())
       }.flowOn(dispatcher).collect { content ->
         state =
           state.copy(
@@ -72,7 +82,9 @@ class MainViewModel @Inject constructor(
             loading = false,
             hasFeeds = content.hasFeeds,
             folders = content.folders,
-            days = content.days
+            days = content.days,
+            hideRead = content.hideRead,
+            caughtUp = content.caughtUp
           )
       }
     }
@@ -100,6 +112,9 @@ class MainViewModel @Inject constructor(
       }
       is MainAction.ToggleRead -> {
         setRead(listOf(action.article.id), !action.article.read)
+      }
+      MainAction.ToggleHideRead -> {
+        viewModelScope.launch { settings.setHideRead(!state.hideRead) }
       }
       MainAction.MarkAllRead -> {
         markAllRead()
@@ -166,10 +181,15 @@ class MainViewModel @Inject constructor(
     return listOf(DaySection(Day.TODAY, todays), DaySection(Day.YESTERDAY, yesterdays)).filter { it.articles.isNotEmpty() }
   }
 
+  private fun List<DaySection>.unread(): List<DaySection> =
+    map { section -> section.copy(articles = section.articles.filter { !it.read }) }.filter { it.articles.isNotEmpty() }
+
   private data class Content(
     val folder: String?,
     val folders: List<String>,
     val hasFeeds: Boolean,
-    val days: List<DaySection>
+    val days: List<DaySection>,
+    val hideRead: Boolean,
+    val caughtUp: Boolean
   )
 }
