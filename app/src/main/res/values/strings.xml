@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name">SimpleNews</string>
+  <string name="app_name">Simple News</string>
   <string name="back">Back</string>
   <string name="cancel">Cancel</string>
   <string name="undo">Undo</string>
@@ -69,7 +69,7 @@
   <string name="more_options">More options</string>
   <string name="import_opml">Import OPML file</string>
   <string name="export_opml">Export OPML file</string>
-  <string name="opml_title">SimpleNews feeds</string>
+  <string name="opml_title">Simple News feeds</string>
   <string name="opml_file_name" translatable="false">simplenews.opml</string>
   <string name="nothing_shared">There\'s no web address in what you shared.</string>
   <string name="added">Added %s</string>

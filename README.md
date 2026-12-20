@@ -1,6 +1,9 @@
-# SimpleNews
+# Simple News
 
-SimpleNews is a small RSS reader for Android. It shows yesterday's and today's articles from the
+**The spiritual successor to Google Reader, filling a void in my heart that's been there since
+2013.**
+
+Simple News is a small RSS reader for Android. It shows yesterday's and today's articles from the
 feeds you follow, and nothing older. It runs on Android 10 and later.
 
 ## What it does
@@ -12,7 +15,8 @@ feeds you follow, and nothing older. It runs on Android 10 and later.
   the list until you refresh or change it.
 - Updates every feed when you pull to refresh, and in the background as often as you choose. Android
   treats the interval as a minimum, so an update can come later when the phone is idle.
-- Adds a feed from its own address or from a website that links to one.
+- Adds a feed from its own address or from a website that links to one. Sharing a link to the app
+  from a browser does the same. When a website has several feeds, you choose one.
 - Changes a feed's folder or address. A folder exists for as long as it has a feed in it.
 - Lists the feeds that failed at their last update first, so they're easy to fix or remove.
 - Imports and exports OPML, including folders.
@@ -43,3 +47,5 @@ Run `format` and `check` as separate commands, `format` first.
 Kotlin, Jetpack Compose, Navigation 3, Room, DataStore, WorkManager, Hilt, OkHttp, Coil, jsoup, and
 [RSS-Parser](https://github.com/prof18/RSS-Parser) by Marco Gomiero. The versions are in
 `gradle/libs.versions.toml`.
+
+Written with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent.
