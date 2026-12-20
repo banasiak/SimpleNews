@@ -42,6 +42,8 @@ class the ViewModels and the worker use to reach feeds and articles.
   the main thread. The unit tests' server speaks HTTP/1.1 and never showed it.
 - **Links in a feed are untrusted.** `resolveWebUrl` lets through only `http` and `https`, so a feed
   can't open another app with a scheme such as `intent:`.
+- **The back button and the back gesture share one animation** (`closeScreen` in
+  `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.
 
 ## Ideas
