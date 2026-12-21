@@ -19,8 +19,10 @@
   <string name="show_read">Show read articles</string>
   <string name="caught_up">You\'re all caught up. Pull down to check for new articles.</string>
   <string name="no_feeds">You don\'t follow any feeds yet. Add one, or import an OPML file from another reader.</string>
-  <string name="add_feeds">Add feeds</string>
-  <string name="no_articles">Nothing new since yesterday. Pull down to check again.</string>
+  <plurals name="no_articles">
+    <item quantity="one">Your feed has nothing new since yesterday. Pull down to check again.</item>
+    <item quantity="other">Your %d feeds have nothing new since yesterday. Pull down to check again.</item>
+  </plurals>
   <string name="refresh_failed">Couldn\'t update any feeds. Check your connection and try again.</string>
   <string name="no_browser">No app on this phone can open the article.</string>
   <plurals name="marked_read">

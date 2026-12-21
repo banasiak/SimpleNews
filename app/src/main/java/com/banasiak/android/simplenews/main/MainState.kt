@@ -2,6 +2,7 @@ package com.banasiak.android.simplenews.main
 
 import android.os.Parcelable
 import com.banasiak.android.simplenews.data.ArticleId
+import com.banasiak.android.simplenews.feeds.FeedsStart
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
@@ -18,7 +19,8 @@ data class MainState(
   @IgnoredOnParcel val passed: Set<ArticleId> = emptySet(),
   @IgnoredOnParcel val loading: Boolean = true,
   @IgnoredOnParcel val refreshing: Boolean = false,
-  @IgnoredOnParcel val hasFeeds: Boolean = false,
+  // the feeds in the folder on screen
+  @IgnoredOnParcel val feedCount: Int = 0,
   @IgnoredOnParcel val folders: List<String> = emptyList(),
   @IgnoredOnParcel val days: List<DaySection> = emptyList(),
   @IgnoredOnParcel val hideRead: Boolean = false,
@@ -30,7 +32,7 @@ data class MainState(
 
   override fun toString(): String =
     "MainState(folder=$folder, opened=${opened.size}, passed=${passed.size}, keptUnread=${keptUnread.size}, loading=$loading, " +
-      "refreshing=$refreshing, hasFeeds=$hasFeeds, folders=${folders.size}, articles=${days.sumOf { it.articles.size }}, " +
+      "refreshing=$refreshing, feedCount=$feedCount, folders=${folders.size}, articles=${days.sumOf { it.articles.size }}, " +
       "hideRead=$hideRead, markReadOnScroll=$markReadOnScroll, caughtUp=$caughtUp)"
 }
 
@@ -71,7 +73,9 @@ sealed class MainAction {
 
   data object TapSettings : MainAction()
 
-  data object TapFeeds : MainAction()
+  data object TapAddFeed : MainAction()
+
+  data object TapImport : MainAction()
 }
 
 sealed class MainEffect {
@@ -83,5 +87,5 @@ sealed class MainEffect {
 
   data object ToSettings : MainEffect()
 
-  data object ToFeeds : MainEffect()
+  data class ToFeeds(val start: FeedsStart) : MainEffect()
 }

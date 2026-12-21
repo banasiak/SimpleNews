@@ -25,8 +25,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -65,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -79,10 +78,12 @@ import coil3.compose.AsyncImage
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.ArticleId
 import com.banasiak.android.simplenews.extensions.openInCustomTab
+import com.banasiak.android.simplenews.feeds.FeedsStart
 import com.banasiak.android.simplenews.ui.Centered
 import com.banasiak.android.simplenews.ui.CollapsingTopBar
 import com.banasiak.android.simplenews.ui.FeedLogo
 import com.banasiak.android.simplenews.ui.Message
+import com.banasiak.android.simplenews.ui.NoFeeds
 import com.banasiak.android.simplenews.ui.ResumeEffect
 import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
@@ -105,7 +106,7 @@ private const val SCROLL_TO_TOP_AFTER = 3
 private val SCROLL_TO_TOP_SIZE = 48.dp
 
 @Composable
-fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> Unit) {
+fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: (FeedsStart) -> Unit) {
   val state by viewModel.stateFlow.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val resources = LocalResources.current
@@ -138,8 +139,8 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> 
         MainEffect.ToSettings -> {
           onSettings()
         }
-        MainEffect.ToFeeds -> {
-          onFeeds()
+        is MainEffect.ToFeeds -> {
+          onFeeds(effect.start)
         }
       }
     }
@@ -212,11 +213,8 @@ fun MainView(
         state.loading -> {
           Centered { CircularProgressIndicator() }
         }
-        !state.hasFeeds -> {
-          Centered(Modifier.verticalScroll(rememberScrollState())) {
-            Message(stringResource(R.string.no_feeds))
-            Button(onClick = { postAction(MainAction.TapFeeds) }) { Text(stringResource(R.string.add_feeds)) }
-          }
+        state.feedCount == 0 -> {
+          NoFeeds(onAdd = { postAction(MainAction.TapAddFeed) }, onImport = { postAction(MainAction.TapImport) })
         }
         else -> {
           PullToRefreshBox(
@@ -293,7 +291,15 @@ private fun ArticleList(
     if (state.days.isEmpty()) {
       item {
         Box(Modifier.fillParentMaxSize()) {
-          Centered { Message(stringResource(if (state.caughtUp) R.string.caught_up else R.string.no_articles)) }
+          Centered {
+            if (state.caughtUp) {
+              Message(stringResource(R.string.caught_up))
+            } else {
+              // likely with only a few feeds, such as the blog a new install starts with
+              Message(pluralStringResource(R.plurals.no_articles, state.feedCount, state.feedCount))
+              Button(onClick = { postAction(MainAction.TapAddFeed) }) { Text(stringResource(R.string.add_feed)) }
+            }
+          }
         }
       }
     }
@@ -486,7 +492,7 @@ private fun MainPreview() {
     MainView(
       MainState(
         loading = false,
-        hasFeeds = true,
+        feedCount = 1,
         folders = listOf("Security", "Tech News"),
         days =
           listOf(

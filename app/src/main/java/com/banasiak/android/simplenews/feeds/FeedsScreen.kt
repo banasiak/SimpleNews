@@ -48,7 +48,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -99,23 +98,36 @@ import com.banasiak.android.simplenews.data.FOLDER_ORDER
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FetchError
 import com.banasiak.android.simplenews.ui.BackButton
-import com.banasiak.android.simplenews.ui.Centered
 import com.banasiak.android.simplenews.ui.CollapsingTopBar
 import com.banasiak.android.simplenews.ui.FeedLogo
 import com.banasiak.android.simplenews.ui.GroupItem
 import com.banasiak.android.simplenews.ui.GroupTitle
-import com.banasiak.android.simplenews.ui.Message
+import com.banasiak.android.simplenews.ui.NoFeeds
 import com.banasiak.android.simplenews.ui.SectionLabel
 import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.launch
 
+/** [start] opens the add sheet or the file picker when the screen first shows, for a button elsewhere that says so. */
 @Composable
-fun FeedsScreen(viewModel: FeedsViewModel, onBack: () -> Unit) {
+fun FeedsScreen(viewModel: FeedsViewModel, start: FeedsStart?, onBack: () -> Unit) {
   val state by viewModel.stateFlow.collectAsStateWithLifecycle()
   val resources = LocalResources.current
   val snackbars = remember { SnackbarHostState() }
+
+  // saved, so it isn't done again after a rotation or a return from another screen
+  var started by rememberSaveable { mutableStateOf(false) }
+  val import = rememberImporter(viewModel::postAction)
+  LaunchedEffect(Unit) {
+    if (started) return@LaunchedEffect
+    started = true
+    when (start) {
+      FeedsStart.ADD -> viewModel.postAction(FeedsAction.TapAddFeed)
+      FeedsStart.IMPORT -> import()
+      null -> Unit
+    }
+  }
 
   LaunchedEffect(viewModel) {
     viewModel.effectFlow.collect { effect ->
@@ -204,7 +216,8 @@ fun FeedsView(
           .padding(top = padding.calculateTopPadding())
     ) {
       if (state.feeds.isEmpty()) {
-        NoFeeds(postAction)
+        val import = rememberImporter(postAction)
+        NoFeeds(onAdd = { postAction(FeedsAction.TapAddFeed) }, onImport = import)
       } else {
         FeedList(state, padding.calculateBottomPadding(), postAction)
       }
@@ -349,16 +362,6 @@ private fun FeedsMenu(postAction: (FeedsAction) -> Unit) {
         }
       )
     }
-  }
-}
-
-@Composable
-private fun NoFeeds(postAction: (FeedsAction) -> Unit) {
-  val import = rememberImporter(postAction)
-  Centered(Modifier.verticalScroll(rememberScrollState())) {
-    Message(stringResource(R.string.no_feeds))
-    Button(onClick = { postAction(FeedsAction.TapAddFeed) }) { Text(stringResource(R.string.add_feed)) }
-    OutlinedButton(onClick = import) { Text(stringResource(R.string.import_opml)) }
   }
 }
 

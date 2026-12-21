@@ -16,6 +16,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.banasiak.android.simplenews.feeds.FeedsScreen
+import com.banasiak.android.simplenews.feeds.FeedsStart
 import com.banasiak.android.simplenews.main.MainScreen
 import com.banasiak.android.simplenews.settings.SettingsScreen
 import com.banasiak.android.simplenews.ui.closeScreen
@@ -31,7 +32,7 @@ data object MainRoute : NavKey
 data object SettingsRoute : NavKey
 
 @Serializable
-data object FeedsRoute : NavKey
+data class FeedsRoute(val start: FeedsStart? = null) : NavKey
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -77,9 +78,9 @@ private fun SimpleNewsApp() {
     predictivePopTransitionSpec = { closeScreen() },
     entryProvider =
       entryProvider {
-        entry<MainRoute> { MainScreen(hiltViewModel(), onSettings = { open(SettingsRoute) }, onFeeds = { open(FeedsRoute) }) }
-        entry<SettingsRoute> { SettingsScreen(hiltViewModel(), onBack = { close(SettingsRoute) }, onFeeds = { open(FeedsRoute) }) }
-        entry<FeedsRoute> { FeedsScreen(hiltViewModel(), onBack = { close(FeedsRoute) }) }
+        entry<MainRoute> { MainScreen(hiltViewModel(), onSettings = { open(SettingsRoute) }, onFeeds = { open(FeedsRoute(it)) }) }
+        entry<SettingsRoute> { SettingsScreen(hiltViewModel(), onBack = { close(SettingsRoute) }, onFeeds = { open(FeedsRoute()) }) }
+        entry<FeedsRoute> { route -> FeedsScreen(hiltViewModel(), route.start, onBack = { close(route) }) }
       }
   )
 }

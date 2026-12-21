@@ -5,6 +5,11 @@ import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FetchError
 import com.banasiak.android.simplenews.data.folders
 import com.banasiak.android.simplenews.feed.SiteFeed
+import kotlinx.serialization.Serializable
+
+// what the Feeds screen opens with, when a button elsewhere goes straight to adding or importing
+@Serializable
+enum class FeedsStart { ADD, IMPORT }
 
 data class FeedsState(
   val loading: Boolean = true,

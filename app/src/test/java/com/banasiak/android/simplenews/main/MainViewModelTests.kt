@@ -10,6 +10,7 @@ import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.FetchState
 import com.banasiak.android.simplenews.data.SettingsStore
 import com.banasiak.android.simplenews.data.id
+import com.banasiak.android.simplenews.feeds.FeedsStart
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -307,6 +308,27 @@ class MainViewModelTests {
       viewModel(saved).run {
         scrollPast("late")
         card("late").read shouldBeEqualTo false
+      }
+    }
+
+  @Test
+  fun `counts the feeds in the folder on screen`() =
+    runTest {
+      val vm = viewModel()
+      vm.stateFlow.value.feedCount shouldBeEqualTo 2
+      vm.postAction(MainAction.SelectFolder("Tech"))
+      vm.stateFlow.value.feedCount shouldBeEqualTo 1
+    }
+
+  @Test
+  fun `the empty screen's buttons go straight to adding a feed or importing`() =
+    runTest {
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(MainAction.TapAddFeed)
+        awaitItem() shouldBeEqualTo MainEffect.ToFeeds(FeedsStart.ADD)
+        vm.postAction(MainAction.TapImport)
+        awaitItem() shouldBeEqualTo MainEffect.ToFeeds(FeedsStart.IMPORT)
       }
     }
 

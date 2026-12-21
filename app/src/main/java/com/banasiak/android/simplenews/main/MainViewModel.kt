@@ -16,6 +16,7 @@ import com.banasiak.android.simplenews.data.id
 import com.banasiak.android.simplenews.data.logo
 import com.banasiak.android.simplenews.extensions.restore
 import com.banasiak.android.simplenews.extensions.save
+import com.banasiak.android.simplenews.feeds.FeedsStart
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,13 +77,21 @@ class MainViewModel @Inject constructor(
         val selected = folder?.takeIf { it in folders }
         val all = days(start, articles, feeds, fetchStates, selected)
         val days = if (hideRead) all.unreadOr(kept) else all
-        Content(selected, folders, feeds.isNotEmpty(), days, hideRead, caughtUp = days.isEmpty() && all.isNotEmpty())
+        Content(
+          selected,
+          folders,
+          feeds.count { selected == null || it.folder == selected },
+          days,
+          hideRead,
+          caughtUp =
+            days.isEmpty() && all.isNotEmpty()
+        )
       }.flowOn(dispatcher).collect { content ->
         state =
           state.copy(
             folder = content.folder,
             loading = false,
-            hasFeeds = content.hasFeeds,
+            feedCount = content.feedCount,
             folders = content.folders,
             days = content.days,
             hideRead = content.hideRead,
@@ -142,8 +151,11 @@ class MainViewModel @Inject constructor(
       MainAction.TapSettings -> {
         _effectFlow.tryEmit(MainEffect.ToSettings)
       }
-      MainAction.TapFeeds -> {
-        _effectFlow.tryEmit(MainEffect.ToFeeds)
+      MainAction.TapAddFeed -> {
+        _effectFlow.tryEmit(MainEffect.ToFeeds(FeedsStart.ADD))
+      }
+      MainAction.TapImport -> {
+        _effectFlow.tryEmit(MainEffect.ToFeeds(FeedsStart.IMPORT))
       }
     }
   }
@@ -223,7 +235,7 @@ class MainViewModel @Inject constructor(
   private data class Content(
     val folder: String?,
     val folders: List<String>,
-    val hasFeeds: Boolean,
+    val feedCount: Int,
     val days: List<DaySection>,
     val hideRead: Boolean,
     val caughtUp: Boolean
