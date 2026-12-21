@@ -86,6 +86,12 @@ class the ViewModels and the worker use to reach feeds and articles.
   scrolling stays in the list until the list is cleared, like an opened article. Unlike the opened
   ones, those aren't saved with the state (`passed`), because there can be thousands. After process
   death they're read in the database like any other, so they're hidden.
+- **The main list saves the article at its top, not just its scroll position** (`ListAnchor`).
+  `LazyListState` saves an index. After Android ends the app, read articles that had been kept in
+  the list are hidden, so the index points elsewhere, and with read articles hidden the list was
+  seen reopening at its top. Once the list has loaded, it scrolls back to that article, or to the
+  next one by date if it's gone. Marking articles read by scrolling waits until then, so the jump
+  doesn't count as reading past what it skips.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.

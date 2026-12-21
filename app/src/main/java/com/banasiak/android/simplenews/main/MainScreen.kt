@@ -51,6 +51,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -270,7 +272,9 @@ private fun ArticleList(
     }
   }
   val publishedAt = remember(state.days) { state.days.flatMap { it.articles }.associate { it.id to it.publishedAt } }
-  if (state.markReadOnScroll) MarkReadOnScroll(listState, postAction)
+  val restoring = rememberRestoredPosition(state.days, listState, publishedAt)
+  // a restore jumps the list, which mustn't count as reading past what it skips
+  if (state.markReadOnScroll && !restoring) MarkReadOnScroll(listState, postAction)
   var shownFolder by remember { mutableStateOf(state.folder) }
   LaunchedEffect(state.folder) {
     if (shownFolder != state.folder) {
@@ -304,6 +308,30 @@ private fun ArticleList(
       }
     }
   }
+}
+
+/**
+ * Saves the article at the top of the list, and scrolls back to it once the list has loaded after Android ends the
+ * app. The list's own saved position is an index, which points at another article once read ones are hidden. Returns
+ * true until the list is back.
+ */
+@Composable
+private fun rememberRestoredPosition(days: List<DaySection>, listState: LazyListState, publishedAt: Map<ArticleId, Long>): Boolean {
+  var anchor by rememberSaveable { mutableStateOf<ListAnchor?>(null) }
+  var restoring by remember { mutableStateOf(anchor != null) }
+  val dates by rememberUpdatedState(publishedAt)
+  LaunchedEffect(restoring, days) {
+    if (!restoring || days.isEmpty()) return@LaunchedEffect
+    anchor?.let { saved -> anchorPosition(days, saved)?.let { (index, offset) -> listState.scrollToItem(index, offset) } }
+    restoring = false
+  }
+  LaunchedEffect(listState, restoring) {
+    if (restoring) return@LaunchedEffect
+    snapshotFlow {
+      listAnchor(listState.layoutInfo.visibleItemsInfo, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, dates)
+    }.collect { anchor = it }
+  }
+  return restoring
 }
 
 @Composable
