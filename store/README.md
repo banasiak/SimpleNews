@@ -10,8 +10,7 @@ here reaches the store only when it's pasted or uploaded there. The listing is i
 | `release_notes.xml` | What's new in the release being prepared | The release's notes |
 | `ic_launcher-playstore.png` | The 512×512 app icon, a 32-bit PNG | The main store listing's app icon |
 | `feature_graphic.png` | The 1024×500 banner, a 24-bit PNG with no alpha | The main store listing's feature graphic |
-
-There are no screenshots yet. Play needs at least two before the app can be published.
+| `screenshots/en-US/1.png`–`4.png` | Four phone screenshots, 24-bit PNGs with no alpha | The main store listing's phone screenshots |
 
 ## The listing text
 
@@ -63,3 +62,51 @@ changes, rerun it and commit both PNGs. Neither image is edited by hand.
   not necessarily the same bytes.
 - ImageMagick turns each screenshot into the PNG type Play asks for, and strips its timestamps, so
   a rerun with the same tools gives the same files.
+
+## Screenshots
+
+```bash
+store/scripts/screenshots.sh
+```
+
+This takes all four screenshots on the phone adb is connected to, and writes them to
+`screenshots/en-US/`. Set `ANDROID_SERIAL` when more than one device is connected, and `OUT` to
+write them somewhere else. Leave the phone alone while it runs.
+
+| Shot | Screen |
+|---|---|
+| 1 | The main screen, opened fresh, with today's and yesterday's articles |
+| 2 | The main screen scrolled a little, with the header showing the hour, such as "Today @ 6 AM" |
+| 3 | Feeds |
+| 4 | Settings, with the About card showing a release build |
+
+They're the phone's own screen, 1080×2424 on a Pixel 9a, with no device frame, because Play's
+guidance says to avoid device imagery. Play allows a long side up to 2.3 times the short side, and
+this is 2.24. It needs ImageMagick, Python 3 and the Android SDK.
+
+### The screenshot copy
+
+The script never touches an installed copy of the app. `scripts/screenshots.init.gradle` builds
+its own copy, `com.banasiak.android.simplenews.screenshots`, into `build/screenshots`. It's a
+release build, so the About card says Release and the icon has no DEBUG band, signed with the debug
+key so it installs. It adds `screenshot-copy/src` to the build, and the script installs it fresh,
+then uninstalls it at the end.
+
+- **The articles are the owner's blog posts, with the dates moved.** A fresh install follows only
+  the blog, and its newest posts are usually older than yesterday. So `DemoDates` in
+  `screenshot-copy/src` rewrites the newest nine posts' dates in the blog's feed, as the copy
+  downloads it, to between 12 minutes and 33 hours ago. It joins the app's HTTP client through the
+  `@ExtraInterceptors` set, which the app itself leaves empty.
+- **The status bar is in System UI's demo mode,** with the same two settings as Developer options'
+  "Enable demo mode" and "Show demo mode". The script sets a full Wi-Fi signal and battery and
+  hides the notification and status icons. The clock shows the real time, so it agrees with the
+  times on the articles.
+- **It switches the phone to dark mode while it runs.** When it exits, including on a failure,
+  dark mode and the demo mode settings go back to what they were.
+
+### Known gap
+
+- **Silent mode's crossed-out bell still shows** in the status bar. Demo mode didn't hide it on a
+  Pixel 9a running Android 17, whether it was turned on by the script or by Developer options'
+  switches. Turn silent mode off before a run for a clean status bar.
+

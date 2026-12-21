@@ -39,7 +39,7 @@ class FeedFetcherTests {
     // the app's own client, trusting only the test server
     val client: OkHttpClient =
       AppModule
-        .provideHttpClient(BuildInfo(versionCode = 7, packageName = "com.example.news", debug = false))
+        .provideHttpClient(BuildInfo(versionCode = 7, packageName = "com.example.news", debug = false), extra = emptySet())
         .newBuilder()
         .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
         .build()

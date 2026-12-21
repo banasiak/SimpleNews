@@ -56,6 +56,11 @@ class the ViewModels and the worker use to reach feeds and articles.
   image limit also refuses a compressed image whose declared size is already over 5 MB. An image
   with no declared size can still cost up to 5 MB each time it's shown, because Coil doesn't
   remember failures.
+- **The HTTP client takes extra interceptors from an `@ExtraInterceptors` set,** which is empty in
+  the app. Only the store's screenshot copy adds one, `DemoDates` in `store/screenshot-copy/src`,
+  which moves the blog's newest posts onto yesterday and today. That code isn't compiled by the
+  normal build or checked by ktlint, so after changing the client or the qualifier, build the copy
+  with `store/scripts/screenshots.sh`, or with the init script it uses.
 - **Fetching runs entirely on the IO dispatcher, closing the response included.** On HTTP/2, closing
   a response that wasn't fully read writes to the network, and Android ends an app that does that on
   the main thread. The unit tests' server speaks HTTP/1.1 and never showed it.

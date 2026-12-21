@@ -14,3 +14,11 @@ annotation class DefaultDispatcher
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
+
+/**
+ * Interceptors added to the app's HTTP client. The app adds none. The store's screenshot build adds
+ * one, which store/README.md describes.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ExtraInterceptors

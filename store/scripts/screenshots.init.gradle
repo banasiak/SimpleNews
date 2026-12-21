@@ -1,0 +1,15 @@
+// Builds the store's screenshot copy of the app: a release build signed with the debug key, as
+// com.banasiak.android.simplenews.screenshots, into build/screenshots, with store/screenshot-copy/src
+// added to its sources. So it installs beside a real install instead of over it, shows the release's
+// icon and label, and leaves the project's own outputs alone. Used by screenshots.sh.
+allprojects {
+  layout.buildDirectory.set(rootProject.layout.projectDirectory.dir("build/screenshots/${name}"))
+  plugins.withId('com.android.application') {
+    android.buildTypes.release.signingConfig = android.signingConfigs.debug
+    // set on the variant, after the build script has run, so the build script can't replace them
+    androidComponents.onVariants(androidComponents.selector().withBuildType('release')) { variant ->
+      variant.applicationId.set("${android.defaultConfig.applicationId}.screenshots")
+      variant.sources.kotlin.addStaticSourceDirectory(rootProject.file('store/screenshot-copy/src').path)
+    }
+  }
+}

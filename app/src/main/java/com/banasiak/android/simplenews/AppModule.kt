@@ -6,6 +6,7 @@ import com.banasiak.android.simplenews.common.ApplicationScope
 import com.banasiak.android.simplenews.common.BuildInfo
 import com.banasiak.android.simplenews.common.DefaultDispatcher
 import com.banasiak.android.simplenews.common.DeviceClock
+import com.banasiak.android.simplenews.common.ExtraInterceptors
 import com.banasiak.android.simplenews.common.InstalledApps
 import com.banasiak.android.simplenews.common.IoDispatcher
 import com.banasiak.android.simplenews.common.PackageManagerApps
@@ -19,11 +20,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.Multibinds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.ConnectionSpec
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import java.time.Clock
 import java.time.Duration
@@ -56,9 +59,10 @@ object AppModule {
 
   @Singleton
   @Provides
-  fun provideHttpClient(buildInfo: BuildInfo): OkHttpClient =
+  fun provideHttpClient(buildInfo: BuildInfo, @ExtraInterceptors extra: Set<@JvmSuppressWildcards Interceptor>): OkHttpClient =
     OkHttpClient
       .Builder()
+      .apply { extra.forEach(::addInterceptor) }
       // leaving out CLEARTEXT makes any plain http request fail, including one from a redirect
       .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
       .followSslRedirects(false)
@@ -82,4 +86,8 @@ interface BindingsModule {
 
   @Binds
   fun bindInstalledApps(apps: PackageManagerApps): InstalledApps
+
+  @Multibinds
+  @ExtraInterceptors
+  fun extraInterceptors(): Set<Interceptor>
 }
