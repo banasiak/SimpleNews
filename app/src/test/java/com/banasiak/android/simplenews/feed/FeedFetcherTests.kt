@@ -39,7 +39,7 @@ class FeedFetcherTests {
     // the app's own client, trusting only the test server
     val client: OkHttpClient =
       AppModule
-        .provideHttpClient(BuildInfo(versionName = "1", debug = false))
+        .provideHttpClient(BuildInfo(versionCode = 7, packageName = "com.example.news", debug = false))
         .newBuilder()
         .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
         .build()
@@ -65,6 +65,14 @@ class FeedFetcherTests {
         this["If-None-Match"] shouldBeEqualTo "e1"
         this["If-Modified-Since"] shouldBeEqualTo "m1"
       }
+    }
+
+  @Test
+  fun `names the app's version code and package in the User-Agent`() =
+    runTest {
+      server.enqueue(MockResponse.Builder().body("hello").build())
+      fetcher.fetch(url())
+      server.takeRequest().headers["User-Agent"] shouldBeEqualTo "SimpleNews/7 (com.example.news)"
     }
 
   @Test

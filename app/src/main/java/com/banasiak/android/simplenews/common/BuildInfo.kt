@@ -1,3 +1,3 @@
 package com.banasiak.android.simplenews.common
 
-data class BuildInfo(val versionName: String, val debug: Boolean)
+data class BuildInfo(val versionCode: Int, val packageName: String, val debug: Boolean)

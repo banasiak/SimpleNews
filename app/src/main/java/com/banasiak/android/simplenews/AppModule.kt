@@ -33,7 +33,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object AppModule {
   @Provides
-  fun provideBuildInfo(): BuildInfo = BuildInfo(BuildConfig.VERSION_NAME, BuildConfig.DEBUG)
+  fun provideBuildInfo(): BuildInfo = BuildInfo(BuildConfig.VERSION_CODE, BuildConfig.APPLICATION_ID, BuildConfig.DEBUG)
 
   @Provides
   fun provideClock(): Clock = DeviceClock
@@ -66,7 +66,7 @@ object AppModule {
       .readTimeout(Duration.ofSeconds(20))
       .callTimeout(Duration.ofSeconds(60))
       .addInterceptor { chain ->
-        val userAgent = "SimpleNews/${buildInfo.versionName} (Android; feed reader)"
+        val userAgent = "SimpleNews/${buildInfo.versionCode} (${buildInfo.packageName})"
         chain.proceed(chain.request().newBuilder().header("User-Agent", userAgent).build())
       }.build()
 }
