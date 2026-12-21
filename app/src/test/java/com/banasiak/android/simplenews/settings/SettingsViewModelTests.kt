@@ -33,14 +33,21 @@ class SettingsViewModelTests {
   @Test
   fun `shows the settings and counts the feeds`() =
     runTest {
-      SettingsViewModel(repository, settings).stateFlow.value shouldBeEqualTo
-        SettingsState(loading = false, interval = UpdateInterval.HOURS_4, wifiOnly = true, feedCount = 2, brokenCount = 1)
+      SettingsViewModel(repository, settings) { false }.stateFlow.value shouldBeEqualTo
+        SettingsState(
+          loading = false,
+          interval = UpdateInterval.HOURS_4,
+          wifiOnly = true,
+          feedCount = 2,
+          brokenCount = 1,
+          otherApps = OtherApp.entries
+        )
     }
 
   @Test
   fun `saves changes and opens the feeds`() =
     runTest {
-      val vm = SettingsViewModel(repository, settings)
+      val vm = SettingsViewModel(repository, settings) { false }
       vm.postAction(SettingsAction.SetInterval(UpdateInterval.MANUAL))
       vm.postAction(SettingsAction.SetWifiOnly(false))
       coVerify { settings.setInterval(UpdateInterval.MANUAL) }
@@ -49,5 +56,33 @@ class SettingsViewModelTests {
         vm.postAction(SettingsAction.TapFeeds)
         awaitItem() shouldBeEqualTo SettingsEffect.ToFeeds
       }
+    }
+
+  @Test
+  fun `opens an app's store listing`() =
+    runTest {
+      val vm = SettingsViewModel(repository, settings) { false }
+      vm.effectFlow.test {
+        vm.postAction(SettingsAction.TapOtherApp(OtherApp.URL_SANITIZER))
+        awaitItem() shouldBeEqualTo
+          SettingsEffect.OpenStore("https://play.google.com/store/apps/details?id=com.banasiak.android.simpleshare")
+        vm.postAction(SettingsAction.TapOtherApp(OtherApp.COIN_FLIP))
+        awaitItem() shouldBeEqualTo SettingsEffect.OpenStore("https://play.google.com/store/apps/details?id=com.banasiak.coinflip")
+      }
+    }
+
+  @Test
+  fun `offers only the apps that aren't installed`() =
+    runTest {
+      val installed = mutableSetOf<String>()
+      val vm = SettingsViewModel(repository, settings) { it in installed }
+      vm.stateFlow.value.otherApps shouldBeEqualTo listOf(OtherApp.URL_SANITIZER, OtherApp.COIN_FLIP)
+      installed += "com.banasiak.android.simpleshare"
+      vm.postAction(SettingsAction.Resume)
+      vm.stateFlow.value.otherApps shouldBeEqualTo listOf(OtherApp.COIN_FLIP)
+      installed += "com.banasiak.coinflip"
+      vm.postAction(SettingsAction.Resume)
+      vm.stateFlow.value.otherApps shouldBeEqualTo emptyList()
+      vm.stateFlow.value.feedCount shouldBeEqualTo 2
     }
 }

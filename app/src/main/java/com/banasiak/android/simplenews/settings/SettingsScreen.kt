@@ -1,6 +1,11 @@
 package com.banasiak.android.simplenews.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,12 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -28,6 +37,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,27 +47,37 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.UpdateInterval
 import com.banasiak.android.simplenews.ui.GroupItem
 import com.banasiak.android.simplenews.ui.GroupTitle
+import com.banasiak.android.simplenews.ui.LinkRow
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
+import timber.log.Timber
 
 private val MIN_LABEL_SIZE = 8.sp
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onFeeds: () -> Unit) {
   val state by viewModel.stateFlow.collectAsStateWithLifecycle()
+  val context = LocalContext.current
 
   LaunchedEffect(viewModel) {
     viewModel.effectFlow.collect { effect ->
       when (effect) {
         SettingsEffect.NavBack -> onBack()
         SettingsEffect.ToFeeds -> onFeeds()
+        is SettingsEffect.OpenStore -> context.openStore(effect.url)
       }
     }
+  }
+  LifecycleResumeEffect(viewModel) {
+    viewModel.postAction(SettingsAction.Resume)
+    onPauseOrDispose { }
   }
   SettingsView(state, viewModel::postAction)
 }
@@ -93,8 +114,17 @@ fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { 
           action = Modifier.clickable { postAction(SettingsAction.TapFeeds) }
         )
         UpdateSettingsRows(state, postAction)
+        OtherAppRows(state.otherApps, postAction)
       }
     }
+  }
+}
+
+private fun Context.openStore(url: String) {
+  try {
+    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+  } catch (e: ActivityNotFoundException) {
+    Timber.w(e, "No app for the store listing")
   }
 }
 
@@ -137,6 +167,50 @@ private fun UpdateSettingsRows(state: SettingsState, postAction: (SettingsAction
 }
 
 @Composable
+private fun OtherAppRows(otherApps: List<OtherApp>, postAction: (SettingsAction) -> Unit) {
+  if (otherApps.isEmpty()) return
+  GroupTitle(stringResource(R.string.more_apps))
+  Card(
+    shape = MaterialTheme.shapes.large,
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    modifier = Modifier.widthIn(max = Dimen.maxContent).fillMaxWidth().padding(horizontal = Dimen.medium)
+  ) {
+    otherApps.forEach { app ->
+      LinkRow(
+        title = stringResource(app.title()),
+        supporting = stringResource(app.summary()),
+        onClickLabel = stringResource(R.string.open_in_play),
+        onClick = { postAction(SettingsAction.TapOtherApp(app)) },
+        leading = {
+          Image(painterResource(app.icon()), contentDescription = null, modifier = Modifier.clip(CircleShape))
+        }
+      )
+    }
+  }
+}
+
+@StringRes
+private fun OtherApp.title(): Int =
+  when (this) {
+    OtherApp.URL_SANITIZER -> R.string.url_sanitizer
+    OtherApp.COIN_FLIP -> R.string.coin_flip
+  }
+
+@StringRes
+private fun OtherApp.summary(): Int =
+  when (this) {
+    OtherApp.URL_SANITIZER -> R.string.url_sanitizer_summary
+    OtherApp.COIN_FLIP -> R.string.coin_flip_summary
+  }
+
+@DrawableRes
+private fun OtherApp.icon(): Int =
+  when (this) {
+    OtherApp.URL_SANITIZER -> R.drawable.ic_url_sanitizer
+    OtherApp.COIN_FLIP -> R.drawable.ic_coin_flip
+  }
+
+@Composable
 private fun IntervalButtons(selected: UpdateInterval, onSelect: (UpdateInterval) -> Unit) {
   SingleChoiceSegmentedButtonRow(
     Modifier.fillMaxWidth().padding(start = Dimen.medium, end = Dimen.medium, bottom = Dimen.medium)
@@ -177,5 +251,7 @@ private fun UpdateInterval.label(): Int =
 @PreviewLightDark
 @Composable
 private fun SettingsPreview() {
-  AppTheme { SettingsView(SettingsState(loading = false, feedCount = 83, brokenCount = 2)) }
+  AppTheme {
+    SettingsView(SettingsState(loading = false, feedCount = 83, brokenCount = 2, otherApps = OtherApp.entries))
+  }
 }

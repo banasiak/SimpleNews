@@ -2,6 +2,7 @@ package com.banasiak.android.simplenews.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.banasiak.android.simplenews.common.InstalledApps
 import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.SettingsStore
 import com.banasiak.android.simplenews.data.feedHealth
@@ -18,9 +19,10 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
   private val repository: FeedRepository,
-  private val settings: SettingsStore
+  private val settings: SettingsStore,
+  private val apps: InstalledApps
 ) : ViewModel() {
-  private var state = SettingsState()
+  private var state = SettingsState(otherApps = missingApps())
     private set(value) {
       field = value
       Timber.d("emitState(): $value")
@@ -36,7 +38,7 @@ class SettingsViewModel @Inject constructor(
   init {
     viewModelScope.launch {
       combine(settings.updates, repository.feeds, repository.fetchStates) { updates, feeds, states ->
-        SettingsState(
+        state.copy(
           loading = false,
           interval = updates.interval,
           wifiOnly = updates.wifiOnly,
@@ -53,8 +55,15 @@ class SettingsViewModel @Inject constructor(
       SettingsAction.Back -> {
         _effectFlow.tryEmit(SettingsEffect.NavBack)
       }
+      SettingsAction.Resume -> {
+        // the user can install it from the card and come back
+        state = state.copy(otherApps = missingApps())
+      }
       SettingsAction.TapFeeds -> {
         _effectFlow.tryEmit(SettingsEffect.ToFeeds)
+      }
+      is SettingsAction.TapOtherApp -> {
+        _effectFlow.tryEmit(SettingsEffect.OpenStore(action.app.listing))
       }
       is SettingsAction.SetInterval -> {
         viewModelScope.launch { settings.setInterval(action.interval) }
@@ -64,4 +73,6 @@ class SettingsViewModel @Inject constructor(
       }
     }
   }
+
+  private fun missingApps(): List<OtherApp> = OtherApp.entries.filterNot { apps.has(it.packageName) }
 }

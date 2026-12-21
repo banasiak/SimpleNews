@@ -7,13 +7,18 @@ data class SettingsState(
   val interval: UpdateInterval = UpdateInterval.HOUR_1,
   val wifiOnly: Boolean = false,
   val feedCount: Int = 0,
-  val brokenCount: Int = 0
+  val brokenCount: Int = 0,
+  val otherApps: List<OtherApp> = emptyList()
 )
 
 sealed class SettingsAction {
   data object Back : SettingsAction()
 
+  data object Resume : SettingsAction()
+
   data object TapFeeds : SettingsAction()
+
+  data class TapOtherApp(val app: OtherApp) : SettingsAction()
 
   data class SetInterval(val interval: UpdateInterval) : SettingsAction()
 
@@ -24,4 +29,6 @@ sealed class SettingsEffect {
   data object NavBack : SettingsEffect()
 
   data object ToFeeds : SettingsEffect()
+
+  data class OpenStore(val url: String) : SettingsEffect()
 }

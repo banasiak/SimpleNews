@@ -38,6 +38,13 @@
   <string name="wifi_only">Only on Wi-Fi</string>
   <string name="wifi_only_summary">No mobile data or metered Wi-Fi</string>
 
+  <string name="more_apps">More simple apps</string>
+  <string name="url_sanitizer">Simple URL Sanitizer</string>
+  <string name="url_sanitizer_summary">Strips the tracking from links before you share them.</string>
+  <string name="coin_flip">Simple Coin Flip</string>
+  <string name="coin_flip_summary">Tap or shake to flip. No tracking, no cheating.</string>
+  <string name="open_in_play">Open in Google Play</string>
+
   <string name="feeds">Feeds</string>
   <string name="feeds_none">None yet</string>
   <plurals name="feed_count">

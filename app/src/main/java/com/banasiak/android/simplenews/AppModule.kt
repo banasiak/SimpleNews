@@ -6,7 +6,9 @@ import com.banasiak.android.simplenews.common.ApplicationScope
 import com.banasiak.android.simplenews.common.BuildInfo
 import com.banasiak.android.simplenews.common.DefaultDispatcher
 import com.banasiak.android.simplenews.common.DeviceClock
+import com.banasiak.android.simplenews.common.InstalledApps
 import com.banasiak.android.simplenews.common.IoDispatcher
+import com.banasiak.android.simplenews.common.PackageManagerApps
 import com.banasiak.android.simplenews.feed.FeedParser
 import com.banasiak.android.simplenews.feed.RssFeedParser
 import com.banasiak.android.simplenews.feeds.DocumentStore
@@ -77,4 +79,7 @@ interface BindingsModule {
 
   @Binds
   fun bindDocumentStore(store: UriDocumentStore): DocumentStore
+
+  @Binds
+  fun bindInstalledApps(apps: PackageManagerApps): InstalledApps
 }
