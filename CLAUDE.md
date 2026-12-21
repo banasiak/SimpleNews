@@ -52,6 +52,10 @@ class the ViewModels and the worker use to reach feeds and articles.
   site's feeds, but nothing is saved until the user taps Add. The owner accepted that another app
   can make the phone request an HTTPS address this way. A typed address isn't looked up until Add,
   since a half-typed one can be a different site.
+- **Local network addresses are allowed on purpose.** A feed, a shared link or an image in a feed
+  can name a host on the phone's own network, such as `192.168.1.1` or a `.local` name, and the app
+  will fetch it over HTTPS. The owner decided that isn't an issue, so a security audit shouldn't
+  raise it again.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.
