@@ -14,6 +14,10 @@ private const val TIME = "(?:[Tt ]$CLOCK ?$ZONE?)?$"
 private val YEAR_FIRST = Regex("^(\\d{4})-(\\d{2})-(\\d{2})$TIME")
 private val DAY_FIRST = Regex("$WEEKDAY(\\d{1,2})[ -]([A-Za-z]{3,9})[ -](\\d{4}|\\d{2})$TIME")
 private val MONTH_FIRST = Regex("$WEEKDAY([A-Za-z]{3,9}) (\\d{1,2}),? (\\d{4})$TIME")
+
+// the order Java and Unix print a date in, with the year last
+private val YEAR_LAST = Regex("$WEEKDAY([A-Za-z]{3,9}) (\\d{1,2}) $CLOCK(?: $ZONE)? (\\d{4})$")
+
 private val OFFSET = Regex("^(?:GMT|UTC)?([+-])(\\d{1,2})(?::?(\\d{2}))?$", RegexOption.IGNORE_CASE)
 private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
@@ -54,11 +58,12 @@ private val ZONES =
   )
 
 /**
- * Reads the date formats feeds use: RFC 822 and its variants for RSS, and ISO 8601 for Atom. A date
- * without a zone counts as UTC. Returns null for anything else.
+ * Reads the date formats feeds use: RFC 822 and its variants for RSS, ISO 8601 for Atom, and the
+ * order Java and Unix print a date in. A note in parentheses at the end, such as "(UTC)", is
+ * ignored. A date without a zone counts as UTC. Returns null for anything else.
  */
 fun parseFeedDate(text: String?): Instant? {
-  val trimmed = text?.replace(SPACES, " ")?.trim().orEmpty()
+  val trimmed = text?.replace(SPACES, " ")?.trim().orEmpty().withoutNote()
   return try {
     YEAR_FIRST.find(trimmed)?.destructured?.let { (year, month, day, time, half, zone) ->
       instant(year, month.toInt(), day, time(time, half), zone)
@@ -69,10 +74,17 @@ fun parseFeedDate(text: String?): Instant? {
       ?: MONTH_FIRST.find(trimmed)?.destructured?.let { (month, day, year, time, half, zone) ->
         instant(year, month(month), day, time(time, half), zone)
       }
+      ?: YEAR_LAST.find(trimmed)?.destructured?.let { (month, day, time, half, zone, year) ->
+        instant(year, month(month), day, time(time, half), zone)
+      }
   } catch (_: DateTimeException) {
     null
   }
 }
+
+// a string search rather than a regular expression, which a hostile string full of "(" could make
+// slow
+private fun String.withoutNote(): String = if (endsWith(')') && contains('(')) substringBeforeLast('(').trimEnd() else this
 
 // 0 isn't a month, so an unknown name fails like any other wrong date
 private fun month(name: String): Int = MONTHS.indexOf(name.take(3).lowercase()) + 1

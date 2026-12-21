@@ -35,7 +35,12 @@ class FeedDatesTests {
       "December 19, 2026 4:05 PM",
       "Dec 19, 2026 11:05:00 am EST",
       "Sun, 20 Dec 2026 01:05:00 JST",
-      "Sat, 19 Dec 2026 21:35:00 IST"
+      "Sat, 19 Dec 2026 21:35:00 IST",
+      "Sat, 19 Dec 2026 16:05:00 +0000 (UTC)",
+      "Sat Dec 19 2026 09:05:00 GMT-0700 (Mountain Standard Time)",
+      "Sat Dec 19 16:05:00 UTC 2026",
+      "Sat Dec 19 11:05:00 EST 2026",
+      "Sat Dec 19 16:05:00 2026"
     ).forEach { parseFeedDate(it) shouldBeEqualTo expected }
   }
 
@@ -58,7 +63,17 @@ class FeedDatesTests {
 
   @Test
   fun `anything else is null`() {
-    listOf(null, "", "yesterday", "32 Dec 2026 16:05:00 GMT", "19 Foo 2026", "2026-13-01", "19 Dec 2026 25:00:00").forEach {
+    listOf(
+      null,
+      "",
+      "yesterday",
+      "32 Dec 2026 16:05:00 GMT",
+      "19 Foo 2026",
+      "2026-13-01",
+      "19 Dec 2026 25:00:00",
+      "(UTC)",
+      "Sat Dec 19 16:05:00 UTC"
+    ).forEach {
       parseFeedDate(it) shouldBeEqualTo
         null
     }
