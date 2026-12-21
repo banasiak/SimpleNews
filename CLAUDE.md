@@ -37,6 +37,10 @@ class the ViewModels and the worker use to reach feeds and articles.
 - **A refresh checks that a feed's address is still the one it fetched before saving anything**
   (`ifCurrent`). The user can change the address mid-fetch, and the old address's ETag could make
   the new one answer "not modified".
+- **A new install follows the owner's blog** (`DefaultFeeds`), added by Room's create callback for
+  `feeds.db`. Room calls it only when it creates the file, so a restored backup keeps its own
+  feeds, and a user who removes the blog doesn't get it back. The owner is fine with a restored
+  backup leaving the blog out.
 - **A folder is only a name on its feeds.** There's no folder table, so a folder disappears with its
   last feed.
 - **When every feed fails to connect, the phone is treated as offline** (`FeedHealth.kt`), and no

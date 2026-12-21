@@ -15,6 +15,7 @@ feeds you follow, and nothing older. It runs on Android 10 and later.
   the list until you refresh or change it.
 - Updates every feed when you pull to refresh, and in the background as often as you choose. Android
   treats the interval as a minimum, so an update can come later when the phone is idle.
+- Starts a new install with one feed, the developer's blog, which can be removed like any other.
 - Adds a feed from its own address or from a website that links to one. Sharing a link to the app
   from a browser does the same. When a website has several feeds, you choose one.
 - Changes a feed's folder or address. A folder exists for as long as it has a feed in it.

@@ -38,6 +38,7 @@ object DataModule {
       .setDriver(AndroidSQLiteDriver())
       // a write-ahead log would hold recent changes in a second file, which a backup would miss
       .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+      .addCallback(DefaultFeeds)
       .build()
       .feedDao()
 
