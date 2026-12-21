@@ -2,7 +2,6 @@ package com.banasiak.android.simplenews.settings
 
 import android.content.Context
 import android.content.Intent
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -129,7 +128,7 @@ private fun UpdateSettingsRows(state: SettingsState, postAction: (SettingsAction
     title = stringResource(R.string.update_interval),
     index = 0,
     count = 2,
-    supporting = stringResource(state.interval.label()),
+    supporting = state.interval.label(),
     leading = { Icon(painterResource(R.drawable.ic_schedule), contentDescription = null) },
     below = { IntervalButtons(state.interval, onSelect = { postAction(SettingsAction.SetInterval(it)) }) }
   )
@@ -176,7 +175,7 @@ private fun IntervalButtons(selected: UpdateInterval, onSelect: (UpdateInterval)
     Modifier.fillMaxWidth().padding(start = Dimen.medium, end = Dimen.medium, bottom = Dimen.medium)
   ) {
     UpdateInterval.entries.forEachIndexed { index, interval ->
-      val description = stringResource(interval.label())
+      val description = interval.label()
       SegmentedButton(
         selected = interval == selected,
         onClick = { onSelect(interval) },
@@ -198,15 +197,9 @@ private fun IntervalButtons(selected: UpdateInterval, onSelect: (UpdateInterval)
   }
 }
 
-@StringRes
-private fun UpdateInterval.label(): Int =
-  when (this) {
-    UpdateInterval.MANUAL -> R.string.interval_manual
-    UpdateInterval.HOUR_1 -> R.string.interval_1_hour
-    UpdateInterval.HOURS_4 -> R.string.interval_4_hours
-    UpdateInterval.HOURS_12 -> R.string.interval_12_hours
-    UpdateInterval.HOURS_24 -> R.string.interval_24_hours
-  }
+@Composable
+private fun UpdateInterval.label(): String =
+  duration?.toHours()?.toInt()?.let { pluralStringResource(R.plurals.interval_hours, it, it) } ?: stringResource(R.string.interval_manual)
 
 @PreviewLightDark
 @Composable

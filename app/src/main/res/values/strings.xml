@@ -31,10 +31,10 @@
   <string name="background_updates">Background updates</string>
   <string name="update_interval">Update feeds</string>
   <string name="interval_manual">Only when I pull to refresh</string>
-  <string name="interval_1_hour">Every hour</string>
-  <string name="interval_4_hours">Every 4 hours</string>
-  <string name="interval_12_hours">Every 12 hours</string>
-  <string name="interval_24_hours">Every 24 hours</string>
+  <plurals name="interval_hours">
+    <item quantity="one">Every hour</item>
+    <item quantity="other">Every %d hours</item>
+  </plurals>
   <string name="interval_manual_short">Manual</string>
   <string name="interval_hours_short">%dh</string>
   <string name="wifi_only">Only on Wi-Fi</string>
