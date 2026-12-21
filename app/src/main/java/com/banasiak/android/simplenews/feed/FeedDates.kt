@@ -6,8 +6,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
-private val SPACES = Regex("\\s+")
-
 // many feeds get the weekday wrong, so it's ignored
 private const val WEEKDAY = "^(?:[A-Za-z]+,? )?"
 private const val CLOCK = "(\\d{1,2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,9})?)?)(?: ?([AaPp][Mm])\\b)?"
@@ -60,7 +58,7 @@ private val ZONES =
  * without a zone counts as UTC. Returns null for anything else.
  */
 fun parseFeedDate(text: String?): Instant? {
-  val trimmed = text?.trim()?.replace(SPACES, " ").orEmpty()
+  val trimmed = text?.replace(SPACES, " ")?.trim().orEmpty()
   return try {
     YEAR_FIRST.find(trimmed)?.destructured?.let { (year, month, day, time, half, zone) ->
       instant(year, month.toInt(), day, time(time, half), zone)

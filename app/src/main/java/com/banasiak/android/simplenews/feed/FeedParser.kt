@@ -2,8 +2,8 @@ package com.banasiak.android.simplenews.feed
 
 import com.banasiak.android.simplenews.common.MAX_URL_LENGTH
 import com.banasiak.android.simplenews.common.attempt
+import com.banasiak.android.simplenews.common.resolveHttpsUrl
 import com.banasiak.android.simplenews.common.resolveWebUrl
-import com.banasiak.android.simplenews.common.upgraded
 import com.prof18.rssparser.RssParser
 import com.prof18.rssparser.RssParserBuilder
 import com.prof18.rssparser.model.RssItem
@@ -53,11 +53,11 @@ class RssFeedParser @Inject constructor() : FeedParser {
       val channel =
         attempt(onFailure = { Timber.d("Not a feed: ${it.javaClass.simpleName}") }) { parser.parse(xml) }
           ?: return@withPermit null
-      val siteUrl = resolveWebUrl(url, channel.link)?.upgraded()?.toString()
+      val siteUrl = resolveHttpsUrl(url, channel.link)
       ParsedFeed(
         title = plainTitle(channel.title),
         siteUrl = siteUrl,
-        imageUrl = resolveWebUrl(url, channel.image?.url)?.upgraded()?.toString(),
+        imageUrl = resolveHttpsUrl(url, channel.image?.url),
         articles = channel.items.toArticles(siteUrl ?: url, since)
       )
     }
@@ -94,7 +94,7 @@ class RssFeedParser @Inject constructor() : FeedParser {
       title = headline,
       summary = summary?.takeIf { it != headline },
       link = webLink.toString(),
-      imageUrl = resolveWebUrl(base, imageAddress()?.let { Parser.unescapeEntities(it, true) })?.upgraded()?.toString(),
+      imageUrl = resolveHttpsUrl(base, imageAddress()?.let { Parser.unescapeEntities(it, true) }),
       published = published
     )
   }

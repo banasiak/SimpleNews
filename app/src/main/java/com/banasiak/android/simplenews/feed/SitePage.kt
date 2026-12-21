@@ -1,7 +1,6 @@
 package com.banasiak.android.simplenews.feed
 
-import com.banasiak.android.simplenews.common.resolveWebUrl
-import com.banasiak.android.simplenews.common.upgraded
+import com.banasiak.android.simplenews.common.resolveHttpsUrl
 import org.jsoup.Jsoup
 
 private const val TOUCH_ICON_SIZE = 180
@@ -20,7 +19,7 @@ data class SitePage(val feeds: List<SiteFeed>, val logoUrl: String?, val favicon
 fun parseSitePage(html: String, url: String): SitePage {
   val document = Jsoup.parse(html, url)
 
-  fun address(link: String) = resolveWebUrl(document.baseUri(), link)?.upgraded()?.toString()
+  fun address(link: String) = resolveHttpsUrl(document.baseUri(), link)
   val links = document.select("link[href][rel]").map { Triple(it.attr("rel").lowercase().split(' '), it, address(it.attr("href"))) }
   val feeds =
     links

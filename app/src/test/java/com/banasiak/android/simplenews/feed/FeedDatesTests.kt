@@ -52,6 +52,11 @@ class FeedDatesTests {
   }
 
   @Test
+  fun `a no-break space counts as a space`() {
+    parseFeedDate("\u00A0Sat,\u00A019 Dec 2026\u00A016:05:00 GMT") shouldBeEqualTo Instant.parse("2026-12-19T16:05:00Z")
+  }
+
+  @Test
   fun `anything else is null`() {
     listOf(null, "", "yesterday", "32 Dec 2026 16:05:00 GMT", "19 Foo 2026", "2026-13-01", "19 Dec 2026 25:00:00").forEach {
       parseFeedDate(it) shouldBeEqualTo

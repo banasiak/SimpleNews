@@ -15,7 +15,7 @@ import org.jsoup.parser.Parser
  * null if [text] isn't OPML. jsoup doesn't load external entities, so a hostile file can't either.
  */
 fun parseOpml(text: String): List<Feed>? {
-  val document = Jsoup.parse(text.removePrefix("\uFEFF"), Parser.xmlParser())
+  val document = Jsoup.parse(text, Parser.xmlParser())
   if (document.selectFirst("opml") == null) return null
   return document
     .select("outline")

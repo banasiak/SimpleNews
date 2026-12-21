@@ -53,6 +53,13 @@ fun resolveWebUrl(base: String?, link: String?): HttpUrl? {
   return (trimmed.toHttpUrlOrNull() ?: base?.toHttpUrlOrNull()?.resolve(trimmed))?.takeIf { it.toString().length <= MAX_URL_LENGTH }
 }
 
+/**
+ * Resolves [link] against [base] for an address the app fetches, such as a feed or an image, and
+ * upgrades it to https. Returns null unless it's a web address. An article's link opens in the
+ * browser as it is, so it uses [resolveWebUrl] instead.
+ */
+fun resolveHttpsUrl(base: String?, link: String?): String? = resolveWebUrl(base, link)?.upgraded()?.toString()
+
 /** Switches an http address to https, and drops port 80 with it. */
 fun HttpUrl.upgraded(): HttpUrl =
   if (isHttps) {

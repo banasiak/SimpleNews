@@ -13,7 +13,9 @@ private val FORMATTING_TAG =
 
 // the line WordPress adds to the end of every article
 private val WORDPRESS_FOOTER = Regex("\\s*The post .{1,300} appeared first on .{1,100}$")
-private val SPACES = Regex("[\\s\\u00A0]+")
+
+// \s alone misses the no-break space that &nbsp; and &#160; decode to
+internal val SPACES = Regex("[\\s\\u00A0]+")
 
 /** Returns a headline or a feed name as one line of plain text. */
 fun plainTitle(text: String?): String =
