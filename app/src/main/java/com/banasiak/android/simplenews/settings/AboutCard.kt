@@ -43,6 +43,7 @@ fun AboutCard(versionCode: Int, debug: Boolean, postAction: (SettingsAction) -> 
       supportingContent = { Text(stringResource(R.string.version, versionCode)) },
       leadingContent = { AppIcon(debug, Modifier.size(APP_ICON_SIZE)) },
       trailingContent = { BuildLabel(debug) },
+      modifier = Modifier.clickable(onClickLabel = stringResource(R.string.open_in_play)) { postAction(SettingsAction.TapApp) },
       verticalAlignment = Alignment.CenterVertically,
       colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     )

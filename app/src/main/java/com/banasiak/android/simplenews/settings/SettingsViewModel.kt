@@ -68,6 +68,9 @@ class SettingsViewModel @Inject constructor(
       is SettingsAction.TapOtherApp -> {
         _effectFlow.tryEmit(SettingsEffect.OpenLink(action.app.listing))
       }
+      SettingsAction.TapApp -> {
+        _effectFlow.tryEmit(SettingsEffect.OpenLink(playListing(PLAY_PACKAGE)))
+      }
       SettingsAction.TapSourceCode -> {
         _effectFlow.tryEmit(SettingsEffect.OpenLink(SOURCE_URL))
       }
@@ -86,5 +89,7 @@ class SettingsViewModel @Inject constructor(
   private fun missingApps(): List<OtherApp> = OtherApp.entries.filterNot { apps.has(it.packageName) }
 }
 
+// the released app's ID, which a debug build's own ID adds a suffix to
+private const val PLAY_PACKAGE = "com.banasiak.android.simplenews"
 private const val SOURCE_URL = "https://github.com/banasiak/SimpleNews"
 private const val WEBSITE_URL = "https://www.banasiak.com"

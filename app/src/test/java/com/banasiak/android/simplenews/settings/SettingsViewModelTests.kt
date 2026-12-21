@@ -76,6 +76,16 @@ class SettingsViewModelTests {
     }
 
   @Test
+  fun `opens the released app's store listing, even from a debug build`() =
+    runTest {
+      val vm = SettingsViewModel(repository, settings, buildInfo.copy(packageName = "com.banasiak.android.simplenews.debug")) { false }
+      vm.effectFlow.test {
+        vm.postAction(SettingsAction.TapApp)
+        awaitItem() shouldBeEqualTo SettingsEffect.OpenLink("https://play.google.com/store/apps/details?id=com.banasiak.android.simplenews")
+      }
+    }
+
+  @Test
   fun `opens the source code and the hidden website link`() =
     runTest {
       val vm = SettingsViewModel(repository, settings, buildInfo) { false }
