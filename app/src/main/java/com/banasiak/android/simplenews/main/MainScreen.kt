@@ -4,8 +4,11 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,7 +32,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +52,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,6 +94,12 @@ import kotlin.math.ceil
 
 private const val READ_ALPHA = 0.5f
 private const val HEADLINE_LINES = 3
+
+// how many items down the list has to be before the scroll-to-top button shows
+private const val SCROLL_TO_TOP_AFTER = 3
+
+// between Material's small and regular buttons, so it covers less of the card beneath it
+private val SCROLL_TO_TOP_SIZE = 48.dp
 
 @Composable
 fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> Unit) {
@@ -155,6 +169,8 @@ fun MainView(
   postAction: (MainAction) -> Unit = { }
 ) {
   val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+  val listState = rememberLazyListState()
+  val scope = rememberCoroutineScope()
   Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     topBar = {
@@ -178,7 +194,32 @@ fun MainView(
         below = { if (state.folders.isNotEmpty()) FolderChips(state.folders, state.folder, postAction) }
       )
     },
-    snackbarHost = { SnackbarHost(snackbars) }
+    snackbarHost = { SnackbarHost(snackbars) },
+    floatingActionButtonPosition = FabPosition.Center,
+    floatingActionButton = {
+      // with the bar, which comes back on any scroll up, so it's out of the way while reading
+      val show by remember {
+        derivedStateOf { listState.firstVisibleItemIndex >= SCROLL_TO_TOP_AFTER && scrollBehavior.state.collapsedFraction == 0f }
+      }
+      AnimatedVisibility(
+        show,
+        // twice its height, so it clears the gesture bar and leaves the screen completely
+        enter = slideInVertically { it * 2 },
+        exit = slideOutVertically { it * 2 }
+      ) {
+        FloatingActionButton(
+          modifier = Modifier.size(SCROLL_TO_TOP_SIZE),
+          onClick = {
+            scope.launch {
+              scrollBehavior.state.heightOffset = 0f
+              listState.animateScrollToItem(0)
+            }
+          }
+        ) {
+          Icon(painterResource(R.drawable.ic_arrow_upward), stringResource(R.string.scroll_to_top))
+        }
+      }
+    }
   ) { padding ->
     Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
       when {
@@ -197,7 +238,7 @@ fun MainView(
             onRefresh = { postAction(MainAction.Refresh) },
             modifier = Modifier.fillMaxSize()
           ) {
-            ArticleList(state, padding.calculateBottomPadding(), postAction)
+            ArticleList(state, listState, padding.calculateBottomPadding(), postAction)
           }
         }
       }
@@ -230,11 +271,15 @@ private fun FolderChips(folders: List<String>, selected: String?, postAction: (M
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ArticleList(state: MainState, bottomPadding: Dp, postAction: (MainAction) -> Unit) {
+private fun ArticleList(
+  state: MainState,
+  listState: LazyListState,
+  bottomPadding: Dp,
+  postAction: (MainAction) -> Unit
+) {
   val context = LocalContext.current
   val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
   val hourFormat = remember(context) { hourFormat(context) }
-  val listState = rememberLazyListState()
   val pinned by remember(listState) {
     derivedStateOf {
       pinnedDay(listState.layoutInfo.visibleItemsInfo, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
