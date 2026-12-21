@@ -42,6 +42,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,7 +78,10 @@ import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 import kotlin.math.ceil
 
 private const val READ_ALPHA = 0.5f
@@ -229,7 +233,14 @@ private fun FolderChips(folders: List<String>, selected: String?, postAction: (M
 private fun ArticleList(state: MainState, bottomPadding: Dp, postAction: (MainAction) -> Unit) {
   val context = LocalContext.current
   val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
+  val hourFormat = remember(context) { hourFormat(context) }
   val listState = rememberLazyListState()
+  val pinned by remember(listState) {
+    derivedStateOf {
+      pinnedDay(listState.layoutInfo.visibleItemsInfo, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+    }
+  }
+  val publishedAt = remember(state.days) { state.days.flatMap { it.articles }.associate { it.key() to it.publishedAt } }
   var shownFolder by remember { mutableStateOf(state.folder) }
   LaunchedEffect(state.folder) {
     if (shownFolder != state.folder) {
@@ -253,8 +264,11 @@ private fun ArticleList(state: MainState, bottomPadding: Dp, postAction: (MainAc
       }
     }
     state.days.forEach { section ->
-      stickyHeader(key = section.day.name, contentType = "day") { DayHeader(section.day) }
-      items(section.articles, key = { "${it.id.feedId} ${it.id.guid}" }, contentType = { "article" }) { article ->
+      stickyHeader(key = section.day.name, contentType = DAY_TYPE) {
+        val hour = pinned?.takeIf { it.headerKey == section.day.name }?.let { publishedAt[it.articleKey] }
+        DayHeader(section.day, hour?.let { hourFormat.format(startOfHour(it)) })
+      }
+      items(section.articles, key = { it.key() }, contentType = { ARTICLE_TYPE }) { article ->
         val time = remember(timeFormat, article.publishedAt) { timeFormat.format(Date(article.publishedAt)) }
         ArticleItem(article, time, postAction, if (state.hideRead) Modifier.animateItem() else Modifier)
       }
@@ -262,10 +276,31 @@ private fun ArticleList(state: MainState, bottomPadding: Dp, postAction: (MainAc
   }
 }
 
+private fun ArticleCard.key(): String = "${id.feedId} ${id.guid}"
+
+// "3 PM", or "15:00" on a phone set to the 24-hour clock
+private fun hourFormat(context: Context): java.text.DateFormat {
+  val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "ha"
+  val locale = Locale.getDefault()
+  return SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+}
+
+private fun startOfHour(millis: Long): Date =
+  Calendar
+    .getInstance()
+    .apply {
+      timeInMillis = millis
+      set(Calendar.MINUTE, 0)
+      set(Calendar.SECOND, 0)
+      set(Calendar.MILLISECOND, 0)
+    }.time
+
+/** [hour] is shown while the header is pinned, and names the hour of the article just below it. */
 @Composable
-private fun DayHeader(day: Day) {
+private fun DayHeader(day: Day, hour: String?) {
+  val name = stringResource(if (day == Day.TODAY) R.string.today else R.string.yesterday)
   Text(
-    text = stringResource(if (day == Day.TODAY) R.string.today else R.string.yesterday),
+    text = hour?.let { stringResource(R.string.day_at_hour, name, it) } ?: name,
     style = MaterialTheme.typography.titleMedium,
     color = MaterialTheme.colorScheme.primary,
     modifier =

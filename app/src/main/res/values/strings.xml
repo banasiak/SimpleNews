@@ -8,6 +8,7 @@
 
   <string name="today">Today</string>
   <string name="yesterday">Yesterday</string>
+  <string name="day_at_hour">%1$s @ %2$s</string>
   <string name="all_folders">All</string>
   <string name="mark_all_read">Mark all as read</string>
   <string name="mark_read">Mark as read</string>
