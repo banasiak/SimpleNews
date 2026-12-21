@@ -94,7 +94,7 @@ class FeedRepository @Inject constructor(
   }
 
   private suspend fun refresh(feed: Feed, since: Instant): Boolean {
-    val state = articleDao.state(feed.id) ?: FetchState(feed.id)
+    val state = latestState(feed)
     val error =
       when (val result = fetcher.fetch(feed.url, state.etag, state.lastModified)) {
         is FetchResult.Failure -> {
@@ -119,12 +119,13 @@ class FeedRepository @Inject constructor(
     return error == null
   }
 
-  // read again after a fetch, because a logo may have been saved during it
+  // the feed's current FetchState. It's read again after a fetch, rather than reusing the one read
+  // before it, because a logo may have been saved during the fetch
   private suspend fun latestState(feed: Feed) = articleDao.state(feed.id) ?: FetchState(feed.id)
 
   // an imported feed can come without a name or a website
   private suspend fun fillIn(feed: Feed, parsed: ParsedFeed) {
-    val title = if (feed.title == feed.url) parsed.title.ifEmpty { feed.title } else feed.title
+    val title = if (feed.isNameless) feedTitle(parsed.title, feed.title) else feed.title
     val siteUrl = feed.siteUrl ?: parsed.siteUrl
     if (title != feed.title || siteUrl != feed.siteUrl) feedDao.setDetails(feed.id, title, siteUrl)
   }
@@ -164,6 +165,12 @@ class FeedRepository @Inject constructor(
     return served
   }
 
+  /**
+   * Runs [refresh], then [refreshLogos] if the refresh worked. Returns what the refresh returned, so
+   * each caller decides what a failure means.
+   */
+  suspend fun refreshWithLogos(): Boolean = refresh().also { if (it) refreshLogos() }
+
   /** Looks for the logo of each feed that hasn't been checked lately, on the feed's website. */
   suspend fun refreshLogos() = withContext(dispatcher) { logoLock.withLock { findLogos() } }
 
@@ -200,7 +207,7 @@ class FeedRepository @Inject constructor(
   suspend fun add(address: String, folder: String?): AddressResult =
     withContext(dispatcher) {
       check(address, feedId = null) { found, since ->
-        val feed = Feed(url = found.url, title = found.parsed.title.ifEmpty { found.url }, siteUrl = found.parsed.siteUrl, folder = folder)
+        val feed = Feed(url = found.url, title = feedTitle(found.parsed.title, found.url), siteUrl = found.parsed.siteUrl, folder = folder)
         val id = feedDao.insert(listOf(feed)).single()
         if (id == -1L) return@check AddressResult.Duplicate
         save(feed.copy(id = id), FetchState(id), found.result, found.parsed, since)
@@ -227,7 +234,7 @@ class FeedRepository @Inject constructor(
             return@check AddressResult.Duplicate
           }
           // a feed that never loaded has only its old address for a name
-          if (feed.title == feed.url) feedDao.setDetails(feed.id, found.parsed.title.ifEmpty { found.url }, siteUrl)
+          if (feed.isNameless) feedDao.setDetails(feed.id, feedTitle(found.parsed.title, found.url), siteUrl)
           val served = save(feed, state, found.result, found.parsed, since)
           articleDao.byFeed(feed.id).filter { it.guid !in served }.forEach { articleDao.delete(feed.id, it.guid) }
         }
@@ -240,30 +247,24 @@ class FeedRepository @Inject constructor(
     val url = httpsUrlOrNull(address) ?: return AddressResult.InvalidUrl
     if (feedDao.byUrl(url).let { it != null && it.id != feedId }) return AddressResult.Duplicate
     val since = clock.startOfYesterday()
-    val first =
-      when (val result = fetcher.fetch(url)) {
-        is FetchResult.Success -> result
-        is FetchResult.Failure -> return AddressResult.Failed(result.error)
-        FetchResult.NotModified -> return AddressResult.Failed(FetchError.SERVER)
-      }
+    val first = fetcher.fetch(url).successOr { return it }
     parser.parse(first.text, first.url, since)?.let { return save(Found(url, first, it), since) }
 
     val feeds = parseSitePage(first.text, first.url).feeds
     if (feeds.size > 1) return AddressResult.Choose(feeds)
     val linked = feeds.firstOrNull()?.url ?: return AddressResult.Failed(FetchError.NOT_A_FEED)
-    return when (val result = fetcher.fetch(linked)) {
-      is FetchResult.Success -> {
-        parser.parse(result.text, result.url, since)?.let { save(Found(linked, result, it), since) }
-          ?: AddressResult.Failed(FetchError.NOT_A_FEED)
-      }
-      is FetchResult.Failure -> {
-        AddressResult.Failed(result.error)
-      }
-      FetchResult.NotModified -> {
-        AddressResult.Failed(FetchError.SERVER)
-      }
-    }
+    val result = fetcher.fetch(linked).successOr { return it }
+    return parser.parse(result.text, result.url, since)?.let { save(Found(linked, result, it), since) }
+      ?: AddressResult.Failed(FetchError.NOT_A_FEED)
   }
+
+  // a fetch without an ETag shouldn't be answered with "not modified", so that counts as a server error
+  private inline fun FetchResult.successOr(fail: (AddressResult) -> Nothing): FetchResult.Success =
+    when (this) {
+      is FetchResult.Success -> this
+      is FetchResult.Failure -> fail(AddressResult.Failed(error))
+      FetchResult.NotModified -> fail(AddressResult.Failed(FetchError.SERVER))
+    }
 
   /** Moves the feed to [folder], or out of its folder when that's null. */
   suspend fun setFolder(feedId: Long, folder: String?) = feedDao.setFolder(feedId, folder)
@@ -276,8 +277,7 @@ class FeedRepository @Inject constructor(
     val folders = feedDao.all().mapNotNullTo(mutableSetOf()) { it.folder }
     val matched =
       feeds.map { feed ->
-        val folder =
-          feed.folder?.takeIf { it !in folders }?.let { name -> folders.find { it.equals(name, ignoreCase = true) } } ?: feed.folder
+        val folder = matchFolder(feed.folder, folders)
         folder?.let { folders += it }
         feed.copy(folder = folder)
       }

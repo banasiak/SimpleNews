@@ -11,6 +11,7 @@ import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.FetchState
 import com.banasiak.android.simplenews.data.SettingsStore
+import com.banasiak.android.simplenews.data.folders
 import com.banasiak.android.simplenews.data.id
 import com.banasiak.android.simplenews.data.logo
 import com.banasiak.android.simplenews.extensions.restore
@@ -70,7 +71,7 @@ class MainViewModel @Inject constructor(
         folder,
         combine(settings.hideRead, opened, ::Pair)
       ) { (start, articles), feeds, fetchStates, folder, (hideRead, opened) ->
-        val folders = feeds.mapNotNull { it.folder }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+        val folders = feeds.folders()
         // a folder disappears when its last feed is removed
         val selected = folder?.takeIf { it in folders }
         val all = days(start, articles, feeds, fetchStates, selected)
@@ -140,11 +141,7 @@ class MainViewModel @Inject constructor(
     setOpened(emptySet())
     windowStart.value = clock.startOfYesterday()
     viewModelScope.launch {
-      if (repository.refresh()) {
-        repository.refreshLogos()
-      } else {
-        _effectFlow.tryEmit(MainEffect.ShowRefreshFailed)
-      }
+      if (!repository.refreshWithLogos()) _effectFlow.tryEmit(MainEffect.ShowRefreshFailed)
     }
   }
 

@@ -1,7 +1,9 @@
 package com.banasiak.android.simplenews.feeds
 
+import com.banasiak.android.simplenews.data.FOLDER_ORDER
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FetchError
+import com.banasiak.android.simplenews.data.folders
 import com.banasiak.android.simplenews.feed.SiteFeed
 
 data class FeedsState(
@@ -15,7 +17,7 @@ data class FeedsState(
   private val matches = feeds.filter { it.feed.matches(query.trim()) }
 
   val openFeed: FeedRow? = feeds.find { it.feed.id == openFeedId }
-  val folders: List<String> = feeds.mapNotNull { it.feed.folder }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+  val folders: List<String> = feeds.map { it.feed }.folders()
   val broken: List<FeedRow> = matches.filter { it.error != null }
 
   // a broken feed is listed only once, at the top
@@ -24,7 +26,7 @@ data class FeedsState(
       .filter { it.error == null }
       .groupBy { it.feed.folder }
       .map { (folder, rows) -> FolderSection(folder, rows) }
-      .sortedWith(compareBy(nullsLast(String.CASE_INSENSITIVE_ORDER)) { it.name })
+      .sortedWith(compareBy(FOLDER_ORDER) { it.name })
 
   override fun toString(): String =
     "FeedsState(loading=$loading, offline=$offline, feeds=${feeds.size}, shown=${matches.size}, broken=${broken.size}, " +

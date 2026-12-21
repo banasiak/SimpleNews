@@ -25,8 +25,11 @@ class FeedRepositoryTests {
   private val articles = articleDatabase.articleDao()
   private val fetcher = mockk<FeedFetcher>()
   private val now = Instant.parse("2026-12-19T18:00:00Z")
-  private val repository =
-    FeedRepository(feedDatabase.feedDao(), articles, fetcher, RssFeedParser(), Clock.fixed(now, ZoneOffset.UTC), Dispatchers.Unconfined)
+  private val repository = repository(now)
+
+  // a second repository over the same databases, for a test that moves the clock
+  private fun repository(at: Instant) =
+    FeedRepository(feedDatabase.feedDao(), articles, fetcher, RssFeedParser(), Clock.fixed(at, ZoneOffset.UTC), Dispatchers.Unconfined)
 
   @AfterEach
   fun close() {
@@ -42,10 +45,16 @@ class FeedRepositoryTests {
       null
     )
 
+  private fun channel(content: String, title: String = "T", link: String = "https://a.com/") =
+    "<rss><channel><title>$title</title><link>$link</link>$content</channel></rss>"
+
+  // a feed with one article for each date, titled with its date
   private fun rss(vararg dates: String) =
-    "<rss><channel><title>Example</title><link>https://example.com</link>" +
-      dates.joinToString("") { "<item><title>$it</title><link>https://example.com/${it.hashCode()}</link><pubDate>$it</pubDate></item>" } +
-      "</channel></rss>"
+    channel(
+      dates.joinToString("") { "<item><title>$it</title><link>https://example.com/${it.hashCode()}</link><pubDate>$it</pubDate></item>" },
+      title = "Example",
+      link = "https://example.com"
+    )
 
   private suspend fun shown() = repository.articlesSince(Instant.parse("2026-12-18T00:00:00Z")).first()
 
@@ -237,8 +246,6 @@ class FeedRepositoryTests {
   private fun item(title: String, guid: String) =
     "<item><guid>$guid</guid><title>$title</title><link>https://a.com/$title</link><pubDate>2026-12-19T10:00:00Z</pubDate></item>"
 
-  private fun channel(content: String) = "<rss><channel><title>T</title><link>https://a.com/</link>$content</channel></rss>"
-
   private suspend fun state() = repository.fetchStates.first().values.first()
 
   @Test
@@ -296,17 +303,22 @@ class FeedRepositoryTests {
       repository.refresh()
       repeat(2) { repository.refreshLogos() }
       coVerify(exactly = 1) { fetcher.fetch("https://site.com/") }
-      val tomorrow =
-        FeedRepository(
-          feedDatabase.feedDao(),
-          articles,
-          fetcher,
-          RssFeedParser(),
-          Clock.fixed(now.plusSeconds(86_400), ZoneOffset.UTC),
-          Dispatchers.Unconfined
-        )
-      tomorrow.refreshLogos()
+      repository(now.plusSeconds(86_400)).refreshLogos()
       coVerify(exactly = 2) { fetcher.fetch("https://site.com/") }
+    }
+
+  @Test
+  fun `a refresh that fails fetches no website, and one that works finds the logo`() =
+    runTest {
+      // findLogos also skips a feed whose last update failed, so this passes even without refreshWithLogos's check
+      repository.import(listOf(a))
+      coEvery { fetcher.fetch(a.url, any(), any()) } returns FetchResult.Failure(FetchError.OFFLINE)
+      coEvery { fetcher.fetch("https://site.com/") } returns success("""<link rel="icon" href="/i.png">""", "https://site.com/")
+      repository.refreshWithLogos() shouldBeEqualTo false
+      coVerify(exactly = 0) { fetcher.fetch("https://site.com/") }
+      coEvery { fetcher.fetch(a.url, any(), any()) } returns success(rss())
+      repository.refreshWithLogos() shouldBeEqualTo true
+      state().logoUrl shouldBeEqualTo "https://site.com/i.png"
     }
 
   @Test

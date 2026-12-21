@@ -1,7 +1,9 @@
 package com.banasiak.android.simplenews.opml
 
 import com.banasiak.android.simplenews.common.httpsUrlOrNull
+import com.banasiak.android.simplenews.data.FOLDER_ORDER
 import com.banasiak.android.simplenews.data.Feed
+import com.banasiak.android.simplenews.data.feedTitle
 import com.banasiak.android.simplenews.feed.plainTitle
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
@@ -21,7 +23,7 @@ fun parseOpml(text: String): List<Feed>? {
       val url = httpsUrlOrNull(outline.attributeText("xmlUrl")) ?: return@mapNotNull null
       Feed(
         url = url,
-        title = outline.name().ifEmpty { url },
+        title = feedTitle(outline.name(), url),
         siteUrl = httpsUrlOrNull(outline.attributeText("htmlUrl")),
         folder = outline.parent()?.takeIf { it.normalName() == "outline" }?.name()?.ifEmpty { null }
       )
@@ -37,7 +39,7 @@ fun writeOpml(title: String, feeds: List<Feed>): String {
   opml.appendElement("head").appendElement("title").text(title)
   val body = opml.appendElement("body")
   val folders = feeds.groupBy { it.folder }
-  folders.keys.sortedWith(compareBy(nullsLast(String.CASE_INSENSITIVE_ORDER)) { it }).forEach { folder ->
+  folders.keys.sortedWith(FOLDER_ORDER).forEach { folder ->
     val parent = if (folder == null) body else body.appendElement("outline").attr("text", folder).attr("title", folder)
     folders.getValue(folder).forEach { feed ->
       parent

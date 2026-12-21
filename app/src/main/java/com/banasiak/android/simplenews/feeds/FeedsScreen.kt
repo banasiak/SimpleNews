@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.android.simplenews.R
+import com.banasiak.android.simplenews.data.FOLDER_ORDER
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FetchError
 import com.banasiak.android.simplenews.ui.CollapsingTopBar
@@ -451,7 +452,7 @@ private fun FolderChips(
 ) {
   var naming by rememberSaveable { mutableStateOf(false) }
   // a folder that was just made may not be in the list yet
-  val names = (folders + listOfNotNull(selected)).distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+  val names = (folders + listOfNotNull(selected)).distinct().sortedWith(FOLDER_ORDER)
 
   Column(modifier) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Dimen.small), modifier = Modifier.selectableGroup()) {

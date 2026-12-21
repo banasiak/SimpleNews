@@ -243,7 +243,7 @@ class MainViewModelTests {
   @Test
   fun `a refresh that fails says so`() =
     runTest {
-      coEvery { repository.refresh() } returns false
+      coEvery { repository.refreshWithLogos() } returns false
       val vm = viewModel()
       vm.effectFlow.test {
         vm.postAction(MainAction.Refresh)

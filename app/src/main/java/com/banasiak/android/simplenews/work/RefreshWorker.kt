@@ -15,9 +15,8 @@ class RefreshWorker @AssistedInject constructor(
   private val repository: FeedRepository
 ) : CoroutineWorker(context, parameters) {
   override suspend fun doWork(): Result {
-    if (!repository.refresh()) return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
-    repository.refreshLogos()
-    return Result.success()
+    if (repository.refreshWithLogos() || runAttemptCount >= MAX_RETRIES) return Result.success()
+    return Result.retry()
   }
 
   private companion object {

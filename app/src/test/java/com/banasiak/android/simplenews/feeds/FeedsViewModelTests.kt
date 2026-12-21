@@ -247,7 +247,7 @@ class FeedsViewModelTests {
       vm.effectFlow.test {
         vm.postAction(FeedsAction.ImportFile("in"))
         awaitItem() shouldBeEqualTo FeedsEffect.ShowImported(1)
-        coVerify { repository.refresh() }
+        coVerify { repository.refreshWithLogos() }
         vm.postAction(FeedsAction.ImportFile("missing"))
         awaitItem() shouldBeEqualTo FeedsEffect.ShowImportFailed
       }

@@ -12,6 +12,7 @@ import com.banasiak.android.simplenews.data.FetchError
 import com.banasiak.android.simplenews.data.RemovedFeed
 import com.banasiak.android.simplenews.data.feedHealth
 import com.banasiak.android.simplenews.data.logo
+import com.banasiak.android.simplenews.data.matchFolder
 import com.banasiak.android.simplenews.opml.parseOpml
 import com.banasiak.android.simplenews.opml.writeOpml
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -130,10 +131,7 @@ class FeedsViewModel @Inject constructor(
   }
 
   // typing "news" uses the existing "News", rather than making a second folder
-  private fun folderNamed(name: String?): String? {
-    val trimmed = name?.trim()?.ifEmpty { null } ?: return null
-    return state.folders.find { it == trimmed } ?: state.folders.find { it.equals(trimmed, ignoreCase = true) } ?: trimmed
-  }
+  private fun folderNamed(name: String?): String? = matchFolder(name, state.folders)
 
   private fun checkAddress() {
     val form = state.addressForm ?: return
@@ -203,7 +201,7 @@ class FeedsViewModel @Inject constructor(
       _effectFlow.tryEmit(FeedsEffect.ShowImported(count))
       if (count > 0) {
         // the user can leave this screen before dozens of feeds have loaded
-        applicationScope.launch { if (repository.refresh()) repository.refreshLogos() }
+        applicationScope.launch { repository.refreshWithLogos() }
       }
     }
   }
