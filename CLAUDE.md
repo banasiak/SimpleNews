@@ -37,6 +37,12 @@ class the ViewModels and the worker use to reach feeds and articles.
   as new after every cleanup. A date in the future counts as unusable.
 - **The app's `OkHttpClient` refuses plain HTTP,** including a redirect to it, and Coil shares that
   client. Feed and image addresses are upgraded to HTTPS in `common/WebUrl.kt`.
+- **Downloads have size limits.** `FeedFetcher` stops feeds and web pages at 10 MB. Coil's copy of
+  the client adds `SizeLimit` through `limitSize`, which stops an image at 5 MB, so a hostile feed
+  can't make the phone download a huge file. Both limits count the bytes after decompression. The
+  image limit also refuses a compressed image whose declared size is already over 5 MB. An image
+  with no declared size can still cost up to 5 MB each time it's shown, because Coil doesn't
+  remember failures.
 - **Fetching runs entirely on the IO dispatcher, closing the response included.** On HTTP/2, closing
   a response that wasn't fully read writes to the network, and Android ends an app that does that on
   the main thread. The unit tests' server speaks HTTP/1.1 and never showed it.
@@ -89,4 +95,3 @@ The owner has asked for one later. Start with these:
   CPU busy and block every later refresh. A check in front of the library can be dodged, because the
   library decodes the text first. The owner has decided to fix this upstream rather than replace the
   library. If that stalls, the fallback is a parser of our own on jsoup.
-- Image downloads have no size limit of their own.

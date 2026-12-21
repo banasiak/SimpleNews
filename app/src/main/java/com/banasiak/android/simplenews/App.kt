@@ -10,6 +10,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.banasiak.android.simplenews.common.ApplicationScope
 import com.banasiak.android.simplenews.common.BuildInfo
+import com.banasiak.android.simplenews.common.limitSize
 import com.banasiak.android.simplenews.work.RefreshScheduler
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +46,11 @@ class App : Application(), Configuration.Provider, SingletonImageLoader.Factory 
   override fun newImageLoader(context: PlatformContext): ImageLoader =
     ImageLoader
       .Builder(context)
-      .components { add(OkHttpNetworkFetcherFactory(callFactory = { httpClient })) }
+      .components {
+        add(OkHttpNetworkFetcherFactory(callFactory = { httpClient.newBuilder().limitSize(MAX_IMAGE_BYTES).build() }))
+      }
       .crossfade(true)
       .build()
 }
+
+private const val MAX_IMAGE_BYTES = 5L * 1024 * 1024
