@@ -6,6 +6,7 @@ data class SettingsState(
   val loading: Boolean = true,
   val interval: UpdateInterval = UpdateInterval.HOUR_1,
   val wifiOnly: Boolean = false,
+  val markReadOnScroll: Boolean = false,
   val feedCount: Int = 0,
   val brokenCount: Int = 0,
   val otherApps: List<OtherApp> = emptyList(),
@@ -31,6 +32,8 @@ sealed class SettingsAction {
   data class SetInterval(val interval: UpdateInterval) : SettingsAction()
 
   data class SetWifiOnly(val wifiOnly: Boolean) : SettingsAction()
+
+  data class SetMarkReadOnScroll(val markReadOnScroll: Boolean) : SettingsAction()
 }
 
 sealed class SettingsEffect {

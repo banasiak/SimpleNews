@@ -28,6 +28,10 @@
     <item quantity="other">Marked %d articles as read</item>
   </plurals>
 
+  <string name="reading">Reading</string>
+  <string name="mark_read_on_scroll">Mark as read while scrolling</string>
+  <string name="mark_read_on_scroll_summary">When it scrolls off the top</string>
+
   <string name="background_updates">Background updates</string>
   <string name="update_interval">Update feeds</string>
   <string name="interval_manual">Only when I pull to refresh</string>

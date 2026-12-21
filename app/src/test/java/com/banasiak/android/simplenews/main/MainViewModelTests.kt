@@ -53,9 +53,11 @@ class MainViewModelTests {
     }
 
   private val hideRead = MutableStateFlow(false)
+  private val markReadOnScroll = MutableStateFlow(true)
   private val settings =
     mockk<SettingsStore> {
       every { hideRead } returns this@MainViewModelTests.hideRead
+      every { markReadOnScroll } returns this@MainViewModelTests.markReadOnScroll
       coEvery { setHideRead(any()) } answers { this@MainViewModelTests.hideRead.value = firstArg() }
     }
 
@@ -238,6 +240,74 @@ class MainViewModelTests {
       vm.postAction(MainAction.OpenArticle(vm.card("late")))
       repeat(2) { vm.postAction(MainAction.ToggleHideRead) }
       vm.titles() shouldBeEqualTo listOf("before midnight")
+    }
+
+  private fun MainViewModel.scrollPast(vararg titles: String) =
+    postAction(MainAction.ScrolledPast(titles.map { card(it).id }))
+
+  @Test
+  fun `scrolling past an article marks it read`() =
+    runTest {
+      val vm = viewModel()
+      vm.scrollPast("late", "early")
+      coVerify(exactly = 1) { repository.setRead(any(), any()) }
+      coVerify { repository.setRead(listOf(ArticleId(1, "late")), true) }
+      vm.card("late").read shouldBeEqualTo true
+    }
+
+  @Test
+  fun `while read articles are shown, scrolling past an article doesn't keep it`() =
+    runTest {
+      val vm = viewModel()
+      vm.scrollPast("late")
+      vm.stateFlow.value.passed shouldBeEqualTo emptySet()
+    }
+
+  @Test
+  fun `after process death, articles scrolled past are hidden, and opened ones stay`() =
+    runTest {
+      hideRead.value = true
+      val saved = SavedStateHandle()
+      viewModel(saved).run {
+        postAction(MainAction.OpenArticle(card("late")))
+        scrollPast("before midnight")
+        titles() shouldBeEqualTo listOf("late", "before midnight")
+      }
+      viewModel(saved).titles() shouldBeEqualTo listOf("late")
+    }
+
+  @Test
+  fun `scrolling marks nothing while the setting is off`() =
+    runTest {
+      markReadOnScroll.value = false
+      val vm = viewModel()
+      vm.scrollPast("late")
+      coVerify(exactly = 0) { repository.setRead(any(), any()) }
+    }
+
+  @Test
+  fun `with read articles hidden, one scrolled past stays until the list changes`() =
+    runTest {
+      hideRead.value = true
+      val vm = viewModel()
+      vm.scrollPast("late")
+      vm.titles() shouldBeEqualTo listOf("late", "before midnight")
+      vm.postAction(MainAction.Refresh)
+      vm.titles() shouldBeEqualTo listOf("before midnight")
+    }
+
+  @Test
+  fun `an article marked unread by hand isn't marked read again by scrolling, even after process death`() =
+    runTest {
+      val saved = SavedStateHandle()
+      viewModel(saved).run {
+        scrollPast("late")
+        postAction(MainAction.ToggleRead(card("late")))
+      }
+      viewModel(saved).run {
+        scrollPast("late")
+        card("late").read shouldBeEqualTo false
+      }
     }
 
   @Test

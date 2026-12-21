@@ -13,6 +13,8 @@ feeds you follow, and nothing older. It runs on Android 10 and later.
 - Opens an article in a Chrome Custom Tab and grays out its card. Swiping a card, or a long press,
   switches it between read and unread. Read articles can be hidden, and one you just opened stays in
   the list until you refresh or change it.
+- Can mark articles as read as they scroll off the top of the list, which is off until you turn it
+  on in settings. An article you marked unread yourself isn't marked again until you close the app.
 - Updates every feed when you pull to refresh, and in the background as often as you choose. Android
   treats the interval as a minimum, so an update can come later when the phone is idle.
 - Starts a new install with one feed, the developer's blog, which can be removed like any other.

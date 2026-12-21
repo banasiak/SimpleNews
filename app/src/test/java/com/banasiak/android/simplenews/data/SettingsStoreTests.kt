@@ -37,6 +37,9 @@ class SettingsStoreTests {
       settings.hideRead.first() shouldBeEqualTo false
       settings.setHideRead(true)
       settings.hideRead.first() shouldBeEqualTo true
+      settings.markReadOnScroll.first() shouldBeEqualTo false
+      settings.setMarkReadOnScroll(true)
+      settings.markReadOnScroll.first() shouldBeEqualTo true
     }
 
   @Test
@@ -50,6 +53,7 @@ class SettingsStoreTests {
       val settings = SettingsStore(store)
       withTimeoutOrNull(60.seconds) { settings.updates.first() } shouldBeEqualTo null
       settings.hideRead.first() shouldBeEqualTo false
+      settings.markReadOnScroll.first() shouldBeEqualTo false
       settings.setInterval(UpdateInterval.MANUAL)
     }
 

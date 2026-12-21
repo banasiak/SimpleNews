@@ -30,6 +30,7 @@ class SettingsViewModelTests {
   private val settings =
     mockk<SettingsStore>(relaxed = true) {
       every { updates } returns MutableStateFlow(UpdateSettings(UpdateInterval.HOURS_4, true))
+      every { markReadOnScroll } returns MutableStateFlow(true)
     }
 
   @Test
@@ -40,6 +41,7 @@ class SettingsViewModelTests {
           loading = false,
           interval = UpdateInterval.HOURS_4,
           wifiOnly = true,
+          markReadOnScroll = true,
           feedCount = 2,
           brokenCount = 1,
           otherApps = OtherApp.entries,
@@ -54,8 +56,10 @@ class SettingsViewModelTests {
       val vm = SettingsViewModel(repository, settings, buildInfo) { false }
       vm.postAction(SettingsAction.SetInterval(UpdateInterval.MANUAL))
       vm.postAction(SettingsAction.SetWifiOnly(false))
+      vm.postAction(SettingsAction.SetMarkReadOnScroll(false))
       coVerify { settings.setInterval(UpdateInterval.MANUAL) }
       coVerify { settings.setWifiOnly(false) }
+      coVerify { settings.setMarkReadOnScroll(false) }
       vm.effectFlow.test {
         vm.postAction(SettingsAction.TapFeeds)
         awaitItem() shouldBeEqualTo SettingsEffect.ToFeeds

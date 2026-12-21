@@ -45,7 +45,7 @@ class MainViewModel @Inject constructor(
 ) : ViewModel() {
   private var state = savedState.restore() ?: MainState()
     private set(value) {
-      if (field.folder != value.folder || field.opened != value.opened) savedState.save(value)
+      if (field.folder != value.folder || field.opened != value.opened || field.keptUnread != value.keptUnread) savedState.save(value)
       field = value
       Timber.d("emitState(): $value")
       _stateFlow.tryEmit(value)
@@ -59,7 +59,7 @@ class MainViewModel @Inject constructor(
 
   private val windowStart = MutableStateFlow(clock.startOfYesterday())
   private val folder = MutableStateFlow(state.folder)
-  private val opened = MutableStateFlow(state.opened)
+  private val kept = MutableStateFlow(state.opened)
 
   init {
     viewModelScope.launch {
@@ -69,13 +69,13 @@ class MainViewModel @Inject constructor(
         repository.feeds,
         repository.fetchStates,
         folder,
-        combine(settings.hideRead, opened, ::Pair)
-      ) { (start, articles), feeds, fetchStates, folder, (hideRead, opened) ->
+        combine(settings.hideRead, kept, ::Pair)
+      ) { (start, articles), feeds, fetchStates, folder, (hideRead, kept) ->
         val folders = feeds.folders()
         // a folder disappears when its last feed is removed
         val selected = folder?.takeIf { it in folders }
         val all = days(start, articles, feeds, fetchStates, selected)
-        val days = if (hideRead) all.unreadOr(opened) else all
+        val days = if (hideRead) all.unreadOr(kept) else all
         Content(selected, folders, feeds.isNotEmpty(), days, hideRead, caughtUp = days.isEmpty() && all.isNotEmpty())
       }.flowOn(dispatcher).collect { content ->
         state =
@@ -93,6 +93,9 @@ class MainViewModel @Inject constructor(
     viewModelScope.launch {
       repository.refreshing.collect { state = state.copy(refreshing = it) }
     }
+    viewModelScope.launch {
+      settings.markReadOnScroll.collect { state = state.copy(markReadOnScroll = it) }
+    }
   }
 
   fun postAction(action: MainAction) {
@@ -107,19 +110,27 @@ class MainViewModel @Inject constructor(
       }
       is MainAction.SelectFolder -> {
         folder.value = action.folder
-        setOpened(emptySet())
+        clearKept()
       }
       is MainAction.OpenArticle -> {
         _effectFlow.tryEmit(MainEffect.OpenUrl(action.article.link))
-        setOpened(state.opened + action.article.id)
-        setRead(listOf(action.article.id), true)
+        val id = action.article.id
+        state = state.copy(keptUnread = state.keptUnread - id)
+        setKept(state.opened + id, state.passed)
+        setRead(listOf(id), true)
       }
       is MainAction.ToggleRead -> {
-        setOpened(state.opened - action.article.id)
-        setRead(listOf(action.article.id), !action.article.read)
+        val id = action.article.id
+        val read = !action.article.read
+        state = state.copy(keptUnread = if (read) state.keptUnread - id else state.keptUnread + id)
+        setKept(state.opened - id, state.passed - id)
+        setRead(listOf(id), read)
+      }
+      is MainAction.ScrolledPast -> {
+        markScrolledPast(action.ids)
       }
       MainAction.ToggleHideRead -> {
-        setOpened(emptySet())
+        clearKept()
         viewModelScope.launch { settings.setHideRead(!state.hideRead) }
       }
       MainAction.MarkAllRead -> {
@@ -138,16 +149,20 @@ class MainViewModel @Inject constructor(
   }
 
   private fun refresh() {
-    setOpened(emptySet())
+    clearKept()
     windowStart.value = clock.startOfYesterday()
     viewModelScope.launch {
       if (!repository.refreshWithLogos()) _effectFlow.tryEmit(MainEffect.ShowRefreshFailed)
     }
   }
 
-  private fun setOpened(ids: Set<ArticleId>) {
-    state = state.copy(opened = ids)
-    opened.value = ids
+  private fun clearKept() {
+    setKept(emptySet(), emptySet())
+  }
+
+  private fun setKept(opened: Set<ArticleId>, passed: Set<ArticleId>) {
+    state = state.copy(opened = opened, passed = passed)
+    kept.value = opened + passed
   }
 
   private fun setRead(ids: List<ArticleId>, read: Boolean) {
@@ -157,9 +172,21 @@ class MainViewModel @Inject constructor(
   private fun markAllRead() {
     val unread = state.days.flatMap { it.articles }.filter { !it.read }.map { it.id }
     if (unread.isEmpty()) return
-    setOpened(emptySet())
+    clearKept()
     setRead(unread, true)
     _effectFlow.tryEmit(MainEffect.ShowMarkedRead(unread))
+  }
+
+  private fun markScrolledPast(ids: List<ArticleId>) {
+    if (!state.markReadOnScroll) return
+    val scrolled = ids.toSet()
+    // the list may have changed since it was drawn, so only articles still in it count
+    val unread =
+      state.days.flatMap { it.articles }.filter { it.id in scrolled && !it.read && it.id !in state.keptUnread }.map { it.id }
+    if (unread.isEmpty()) return
+    // keeping them only matters while read articles are hidden
+    if (state.hideRead) setKept(state.opened, state.passed + unread)
+    setRead(unread, true)
   }
 
   private fun days(
@@ -190,8 +217,8 @@ class MainViewModel @Inject constructor(
     return listOf(DaySection(Day.TODAY, todays), DaySection(Day.YESTERDAY, yesterdays)).filter { it.articles.isNotEmpty() }
   }
 
-  private fun List<DaySection>.unreadOr(opened: Set<ArticleId>): List<DaySection> =
-    map { section -> section.copy(articles = section.articles.filter { !it.read || it.id in opened }) }.filter { it.articles.isNotEmpty() }
+  private fun List<DaySection>.unreadOr(kept: Set<ArticleId>): List<DaySection> =
+    map { section -> section.copy(articles = section.articles.filter { !it.read || it.id in kept }) }.filter { it.articles.isNotEmpty() }
 
   private data class Content(
     val folder: String?,

@@ -74,6 +74,18 @@ class the ViewModels and the worker use to reach feeds and articles.
   can name a host on the phone's own network, such as `192.168.1.1` or a `.local` name, and the app
   will fetch it over HTTPS. The owner decided that isn't an issue, so a security audit shouldn't
   raise it again.
+- **Marking articles read by scrolling counts only articles that were on screen** (`ScrollTracker`
+  in `main/ScrolledPast.kt`). An article counts when it leaves over the top edge while a card that
+  was visible stays visible. Checking for every article above the first visible one would mark the
+  articles that a refresh adds above the screen, which the user never saw. Frames drawn while
+  nothing is scrolling count for nothing, except the first one after a scroll, which can be the last
+  frame of a fling. Hiding read articles or switching folders removes cards above the screen, and
+  the list then shifts under it without the user reading past anything. An article marked unread by
+  hand isn't marked by scrolling again until the app is closed. That set is saved with the main
+  screen's state, so it survives process death. While read articles are hidden, one marked by
+  scrolling stays in the list until the list is cleared, like an opened article. Unlike the opened
+  ones, those aren't saved with the state (`passed`), because there can be thousands. After process
+  death they're read in the database like any other, so they're hidden.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.

@@ -103,6 +103,7 @@ fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { 
           trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) },
           action = Modifier.clickable { postAction(SettingsAction.TapFeeds) }
         )
+        ReadingRows(state, postAction)
         UpdateSettingsRows(state, postAction)
         OtherAppRows(state.otherApps, postAction)
         AboutCard(state.versionCode, state.debug, postAction)
@@ -122,6 +123,25 @@ private fun feedSummary(state: SettingsState): String {
   if (state.brokenCount == 0) return feeds
   val broken = pluralStringResource(R.plurals.broken_count, state.brokenCount, state.brokenCount)
   return stringResource(R.string.feeds_with_broken, feeds, broken)
+}
+
+@Composable
+private fun ReadingRows(state: SettingsState, postAction: (SettingsAction) -> Unit) {
+  GroupTitle(stringResource(R.string.reading))
+  GroupItem(
+    title = stringResource(R.string.mark_read_on_scroll),
+    index = 0,
+    count = 1,
+    supporting = stringResource(R.string.mark_read_on_scroll_summary),
+    leading = { Icon(painterResource(R.drawable.ic_done_all), contentDescription = null) },
+    trailing = { Switch(checked = state.markReadOnScroll, onCheckedChange = null) },
+    action =
+      Modifier.toggleable(
+        value = state.markReadOnScroll,
+        role = Role.Switch,
+        onValueChange = { postAction(SettingsAction.SetMarkReadOnScroll(it)) }
+      )
+  )
 }
 
 @Composable

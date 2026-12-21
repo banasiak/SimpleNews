@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +85,7 @@ import com.banasiak.android.simplenews.ui.ResumeEffect
 import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -268,6 +270,7 @@ private fun ArticleList(
     }
   }
   val publishedAt = remember(state.days) { state.days.flatMap { it.articles }.associate { it.id to it.publishedAt } }
+  if (state.markReadOnScroll) MarkReadOnScroll(listState, postAction)
   var shownFolder by remember { mutableStateOf(state.folder) }
   LaunchedEffect(state.folder) {
     if (shownFolder != state.folder) {
@@ -300,6 +303,19 @@ private fun ArticleList(
         ArticleItem(article, time, postAction, if (state.hideRead) Modifier.animateItem() else Modifier)
       }
     }
+  }
+}
+
+@Composable
+private fun MarkReadOnScroll(listState: LazyListState, postAction: (MainAction) -> Unit) {
+  LaunchedEffect(listState) {
+    val tracker = ScrollTracker<ArticleId>()
+    snapshotFlow { listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? ArticleId } to listState.isScrollInProgress }
+      .distinctUntilChanged()
+      .collect { (visible, scrolling) ->
+        val passed = tracker.next(visible, scrolling)
+        if (passed.isNotEmpty()) postAction(MainAction.ScrolledPast(passed))
+      }
   }
 }
 

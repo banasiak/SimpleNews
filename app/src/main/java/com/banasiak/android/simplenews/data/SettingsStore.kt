@@ -40,16 +40,10 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
       }.distinctUntilChanged()
 
   /** True if the article list leaves out articles that were read. */
-  val hideRead: Flow<Boolean> =
-    store.data
-      .retryWhen { e, _ ->
-        if (e !is IOException) return@retryWhen false
-        // the list can't wait for the setting
-        emit(emptyPreferences())
-        delay(RETRY)
-        true
-      }.map { it[HIDE_READ] ?: false }
-      .distinctUntilChanged()
+  val hideRead: Flow<Boolean> = flag(HIDE_READ)
+
+  /** True if an article is marked as read when it scrolls off the top of the list. */
+  val markReadOnScroll: Flow<Boolean> = flag(MARK_READ_ON_SCROLL)
 
   suspend fun setInterval(interval: UpdateInterval) {
     save { it[INTERVAL] = interval.name }
@@ -62,6 +56,21 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
   suspend fun setHideRead(hideRead: Boolean) {
     save { it[HIDE_READ] = hideRead }
   }
+
+  suspend fun setMarkReadOnScroll(markReadOnScroll: Boolean) {
+    save { it[MARK_READ_ON_SCROLL] = markReadOnScroll }
+  }
+
+  // off until it can be read, because the list can't wait for the setting
+  private fun flag(key: Preferences.Key<Boolean>): Flow<Boolean> =
+    store.data
+      .retryWhen { e, _ ->
+        if (e !is IOException) return@retryWhen false
+        emit(emptyPreferences())
+        delay(RETRY)
+        true
+      }.map { it[key] ?: false }
+      .distinctUntilChanged()
 
   private suspend fun save(change: (MutablePreferences) -> Unit) {
     try {
@@ -76,5 +85,6 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
     val INTERVAL = stringPreferencesKey("update_interval")
     val WIFI_ONLY = booleanPreferencesKey("wifi_only")
     val HIDE_READ = booleanPreferencesKey("hide_read")
+    val MARK_READ_ON_SCROLL = booleanPreferencesKey("mark_read_on_scroll")
   }
 }

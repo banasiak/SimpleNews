@@ -11,20 +11,27 @@ data class MainState(
   val folder: String? = null,
   // opened since the list was last cleared out, so they stay in it while read articles are hidden
   val opened: Set<ArticleId> = emptySet(),
+  // marked unread by hand, so scrolling past them doesn't mark them read again
+  val keptUnread: Set<ArticleId> = emptySet(),
+  // scrolled past while read articles are hidden, kept like opened ones. Not saved, because it can grow to thousands,
+  // and after process death these are read in the database like any other
+  @IgnoredOnParcel val passed: Set<ArticleId> = emptySet(),
   @IgnoredOnParcel val loading: Boolean = true,
   @IgnoredOnParcel val refreshing: Boolean = false,
   @IgnoredOnParcel val hasFeeds: Boolean = false,
   @IgnoredOnParcel val folders: List<String> = emptyList(),
   @IgnoredOnParcel val days: List<DaySection> = emptyList(),
   @IgnoredOnParcel val hideRead: Boolean = false,
+  @IgnoredOnParcel val markReadOnScroll: Boolean = false,
   // true if the list is empty only because every article in it was read
   @IgnoredOnParcel val caughtUp: Boolean = false
 ) : Parcelable {
   val hasUnread: Boolean get() = days.any { section -> section.articles.any { !it.read } }
 
   override fun toString(): String =
-    "MainState(folder=$folder, opened=${opened.size}, loading=$loading, refreshing=$refreshing, hasFeeds=$hasFeeds, " +
-      "folders=${folders.size}, articles=${days.sumOf { it.articles.size }}, hideRead=$hideRead, caughtUp=$caughtUp)"
+    "MainState(folder=$folder, opened=${opened.size}, passed=${passed.size}, keptUnread=${keptUnread.size}, loading=$loading, " +
+      "refreshing=$refreshing, hasFeeds=$hasFeeds, folders=${folders.size}, articles=${days.sumOf { it.articles.size }}, " +
+      "hideRead=$hideRead, markReadOnScroll=$markReadOnScroll, caughtUp=$caughtUp)"
 }
 
 enum class Day { TODAY, YESTERDAY }
@@ -53,6 +60,8 @@ sealed class MainAction {
   data class OpenArticle(val article: ArticleCard) : MainAction()
 
   data class ToggleRead(val article: ArticleCard) : MainAction()
+
+  data class ScrolledPast(val ids: List<ArticleId>) : MainAction()
 
   data object ToggleHideRead : MainAction()
 

@@ -40,11 +40,17 @@ class SettingsViewModel @Inject constructor(
 
   init {
     viewModelScope.launch {
-      combine(settings.updates, repository.feeds, repository.fetchStates) { updates, feeds, states ->
+      combine(settings.updates, settings.markReadOnScroll, repository.feeds, repository.fetchStates) {
+        updates,
+        markReadOnScroll,
+        feeds,
+        states
+        ->
         state.copy(
           loading = false,
           interval = updates.interval,
           wifiOnly = updates.wifiOnly,
+          markReadOnScroll = markReadOnScroll,
           feedCount = feeds.size,
           brokenCount = feedHealth(feeds, states).errors.size
         )
@@ -82,6 +88,9 @@ class SettingsViewModel @Inject constructor(
       }
       is SettingsAction.SetWifiOnly -> {
         viewModelScope.launch { settings.setWifiOnly(action.wifiOnly) }
+      }
+      is SettingsAction.SetMarkReadOnScroll -> {
+        viewModelScope.launch { settings.setMarkReadOnScroll(action.markReadOnScroll) }
       }
     }
   }
