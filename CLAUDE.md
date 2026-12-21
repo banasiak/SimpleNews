@@ -15,6 +15,9 @@ Notes for coding agents. The README describes what the app does and how to build
   under a partly see-through band, because a themed icon has a single tint. The band itself,
   `ic_launcher_debug_badge`, lives in `src/main/res`, because the About card in settings draws it
   over its own copy of the icon in a debug build.
+- The Play listing's text and images are in `store/`, and `store/README.md` says how each is made
+  and checked. `store/scripts/render.py` draws the store icon and the feature graphic from the
+  launcher icon's vectors, so rerun it after changing the launcher icon.
 - Room writes its schemas to `app/schemas/`. Commit them, because a later migration can only be
   written and tested against the schema it starts from.
 

@@ -8,7 +8,7 @@
   <path
     android:fillColor="#FFFFFF"
     android:fillType="evenOdd"
-    android:pathData="M36,32h36a6,6 0,0 1,6 6v32a6,6 0,0 1,-6 6h-36a6,6 0,0 1,-6 -6v-32a6,6 0,0 1,6 -6zM37,39v5h34v-5zM37,50v4h15v-4zM37,58v4h15v-4zM37,66v4h15v-4zM57,50v20h14v-20z"
+    android:pathData="M36,32h36a6,6 0,0 1,6 6v32a6,6 0,0 1,-6 6h-36a6,6 0,0 1,-6 -6v-32a6,6 0,0 1,6 -6zM37,39v5h34v-5zM37,50v4h15v-4zM37,58v4h15v-4zM37,66v4h15v-4z"
     />
   <path
     android:fillColor="#FFB74D"

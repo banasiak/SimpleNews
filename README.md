@@ -53,3 +53,8 @@ Kotlin, Jetpack Compose, Navigation 3, Room, DataStore, WorkManager, Hilt, OkHtt
 `gradle/libs.versions.toml`.
 
 🤖 Created with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent.
+
+## License
+
+The source code is public domain, via [the Unlicense](LICENSE). Do whatever you want with it. The
+libraries the app is built with keep their own licenses.

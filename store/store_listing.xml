@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<store_listing>
+  <en-US>
+    <app_name>Simple News</app_name>
+    <short_description>An RSS reader for the feeds you follow. Just yesterday's and today's news.</short_description>
+    <full_description>
+Simple News is a small RSS reader. Follow the sites you care about, and read yesterday's and today's articles from all of them in one list. Nothing older is shown, so there's never a pile of thousands of unread articles waiting for you.
+
+★ ONE LIST, TWO DAYS
+Every article is a card with the feed's logo and name, the time, the headline, the start of the article, and its image. Folder chips narrow the list to one folder, and the header shows which hour you've scrolled to.
+
+★ READ AT YOUR OWN PACE
+Tap a card to open the article in an in-app browser tab, and the card grays out. Swipe a card, or long press it, to switch it between read and unread. Hide the articles you've read, and the one you just opened stays put until you refresh.
+
+★ ALWAYS UP TO DATE
+Pull to refresh, or let the app update your feeds in the background every 1, 4, 12 or 24 hours. Background updates can be limited to Wi-Fi.
+
+★ ADD FEEDS THE EASY WAY
+Type a feed's address, or just the website's, and Simple News finds the feeds it links to. When a site has several, you pick one. You can also share a link from your browser straight to the app.
+
+★ BRING YOUR FEEDS WITH YOU
+Import and export OPML, folders included, so your subscriptions move in from another reader and go with you if you ever leave.
+
+★ FEEDS THAT NEED ATTENTION COME FIRST
+Feeds that failed at their last update are listed at the top, so they're easy to fix or remove. Change any feed's folder or address whenever you like.
+
+★ PRIVATE BY DESIGN
+No account, no ads and no analytics. The app contacts only the feeds you follow, their websites, and the servers that host their images. Every connection is HTTPS. Backups hold your feeds and settings, not what you've read, and a cloud backup happens only when Android can encrypt it end to end.
+
+★ BUILT FOR MODERN ANDROID
+Jetpack Compose and Material 3 throughout, with colors from your wallpaper on Android 12 and later. Light and dark themes. Runs on Android 10 and later.
+
+The source code is public domain, on GitHub:
+https://github.com/banasiak/SimpleNews
+    </full_description>
+  </en-US>
+</store_listing>
