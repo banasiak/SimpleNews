@@ -1,6 +1,6 @@
 # Simple News
 
-**The spiritual successor to Google Reader, filling a void in my heart that's been there since
+**My spiritual successor to Google Reader, filling a void in my heart that's been there since
 2013.**
 
 Simple News is a small RSS reader for Android. It shows yesterday's and today's articles from the
@@ -52,4 +52,4 @@ Kotlin, Jetpack Compose, Navigation 3, Room, DataStore, WorkManager, Hilt, OkHtt
 [RSS-Parser](https://github.com/prof18/RSS-Parser) by Marco Gomiero. The versions are in
 `gradle/libs.versions.toml`.
 
-Written with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent.
+🤖 Created with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent.

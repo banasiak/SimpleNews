@@ -8,7 +8,9 @@ data class SettingsState(
   val wifiOnly: Boolean = false,
   val feedCount: Int = 0,
   val brokenCount: Int = 0,
-  val otherApps: List<OtherApp> = emptyList()
+  val otherApps: List<OtherApp> = emptyList(),
+  val versionCode: Int = 0,
+  val debug: Boolean = false
 )
 
 sealed class SettingsAction {
@@ -20,6 +22,10 @@ sealed class SettingsAction {
 
   data class TapOtherApp(val app: OtherApp) : SettingsAction()
 
+  data object TapSourceCode : SettingsAction()
+
+  data object TapFootnote : SettingsAction()
+
   data class SetInterval(val interval: UpdateInterval) : SettingsAction()
 
   data class SetWifiOnly(val wifiOnly: Boolean) : SettingsAction()
@@ -30,5 +36,7 @@ sealed class SettingsEffect {
 
   data object ToFeeds : SettingsEffect()
 
-  data class OpenStore(val url: String) : SettingsEffect()
+  data class OpenLink(val url: String) : SettingsEffect()
+
+  data class OpenInTab(val url: String) : SettingsEffect()
 }

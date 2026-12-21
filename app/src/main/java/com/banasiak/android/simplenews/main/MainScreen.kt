@@ -2,7 +2,6 @@ package com.banasiak.android.simplenews.main
 
 import android.content.Context
 import android.text.format.DateFormat
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -72,12 +71,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.ArticleId
-import com.banasiak.android.simplenews.extensions.startOtherApp
+import com.banasiak.android.simplenews.extensions.openInCustomTab
 import com.banasiak.android.simplenews.ui.Centered
 import com.banasiak.android.simplenews.ui.CollapsingTopBar
 import com.banasiak.android.simplenews.ui.FeedLogo
@@ -114,7 +112,7 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> 
     viewModel.effectFlow.collect { effect ->
       when (effect) {
         is MainEffect.OpenUrl -> {
-          if (!context.openArticle(effect.url)) {
+          if (!context.openInCustomTab(effect.url)) {
             launch { snackbars.showSnackbar(resources.getString(R.string.no_browser)) }
           }
         }
@@ -144,15 +142,6 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> 
   }
   MainView(state, snackbars, viewModel::postAction)
 }
-
-private fun Context.openArticle(url: String): Boolean =
-  startOtherApp("the article") {
-    CustomTabsIntent
-      .Builder()
-      .setShowTitle(true)
-      .build()
-      .launchUrl(this, url.toUri())
-  }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

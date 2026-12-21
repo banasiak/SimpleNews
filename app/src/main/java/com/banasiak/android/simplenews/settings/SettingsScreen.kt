@@ -44,6 +44,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.UpdateInterval
+import com.banasiak.android.simplenews.extensions.openInCustomTab
 import com.banasiak.android.simplenews.extensions.startOtherApp
 import com.banasiak.android.simplenews.ui.BackButton
 import com.banasiak.android.simplenews.ui.GroupCard
@@ -66,7 +67,8 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onFeeds: ()
       when (effect) {
         SettingsEffect.NavBack -> onBack()
         SettingsEffect.ToFeeds -> onFeeds()
-        is SettingsEffect.OpenStore -> context.openStore(effect.url)
+        is SettingsEffect.OpenLink -> context.openLink(effect.url)
+        is SettingsEffect.OpenInTab -> context.openInCustomTab(effect.url)
       }
     }
   }
@@ -89,7 +91,7 @@ fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { 
     if (state.loading) return@Scaffold
     Box(
       contentAlignment = Alignment.TopCenter,
-      modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(padding)
+      modifier = Modifier.padding(padding).fillMaxWidth().verticalScroll(rememberScrollState())
     ) {
       Column(Modifier.widthIn(max = Dimen.maxContent)) {
         GroupItem(
@@ -103,13 +105,14 @@ fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { 
         )
         UpdateSettingsRows(state, postAction)
         OtherAppRows(state.otherApps, postAction)
+        AboutCard(state.versionCode, state.debug, postAction)
       }
     }
   }
 }
 
-private fun Context.openStore(url: String) {
-  startOtherApp("the store listing") { startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+private fun Context.openLink(url: String) {
+  startOtherApp(url) { startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
 
 @Composable
@@ -205,6 +208,8 @@ private fun UpdateInterval.label(): String =
 @Composable
 private fun SettingsPreview() {
   AppTheme {
-    SettingsView(SettingsState(loading = false, feedCount = 83, brokenCount = 2, otherApps = OtherApp.entries))
+    SettingsView(
+      SettingsState(loading = false, feedCount = 83, brokenCount = 2, otherApps = OtherApp.entries, versionCode = 1, debug = true)
+    )
   }
 }

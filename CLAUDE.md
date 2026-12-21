@@ -12,7 +12,9 @@ Notes for coding agents. The README describes what the app does and how to build
 - A debug build has its own ID, `com.banasiak.android.simplenews.debug`, so it installs beside the
   Play release. Its launcher icon comes from `src/debug/res`, which lays a red DEBUG band over the
   shipped foreground. The themed (monochrome) icon is its own vector, with the newspaper cut away
-  under a partly see-through band, because a themed icon has a single tint.
+  under a partly see-through band, because a themed icon has a single tint. The band itself,
+  `ic_launcher_debug_badge`, lives in `src/main/res`, because the About card in settings draws it
+  over its own copy of the icon in a debug build.
 - Room writes its schemas to `app/schemas/`. Commit them, because a later migration can only be
   written and tested against the schema it starts from.
 

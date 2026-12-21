@@ -47,6 +47,14 @@
   <string name="coin_flip_summary">Tap or shake to flip. No tracking, no cheating.</string>
   <string name="open_in_play">Open in Google Play</string>
 
+  <string name="about">About</string>
+  <string name="version">Version %d</string>
+  <string name="build_release">Release</string>
+  <string name="build_debug">Debug</string>
+  <string name="copyright" translatable="false">Copyright &#169; 2026 &#8212; Richard Banasiak</string>
+  <string name="created_with">Created with Claude Code 🤖</string>
+  <string name="source_code">Source code on GitHub</string>
+
   <string name="feeds">Feeds</string>
   <string name="feeds_none">None yet</string>
   <plurals name="feed_count">

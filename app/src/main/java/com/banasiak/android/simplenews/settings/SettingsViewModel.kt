@@ -2,6 +2,7 @@ package com.banasiak.android.simplenews.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.banasiak.android.simplenews.common.BuildInfo
 import com.banasiak.android.simplenews.common.InstalledApps
 import com.banasiak.android.simplenews.data.FeedRepository
 import com.banasiak.android.simplenews.data.SettingsStore
@@ -20,9 +21,11 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
   private val repository: FeedRepository,
   private val settings: SettingsStore,
+  buildInfo: BuildInfo,
   private val apps: InstalledApps
 ) : ViewModel() {
-  private var state = SettingsState(otherApps = missingApps())
+  private var state =
+    SettingsState(otherApps = missingApps(), versionCode = buildInfo.versionCode, debug = buildInfo.debug)
     private set(value) {
       field = value
       Timber.d("emitState(): $value")
@@ -63,7 +66,13 @@ class SettingsViewModel @Inject constructor(
         _effectFlow.tryEmit(SettingsEffect.ToFeeds)
       }
       is SettingsAction.TapOtherApp -> {
-        _effectFlow.tryEmit(SettingsEffect.OpenStore(action.app.listing))
+        _effectFlow.tryEmit(SettingsEffect.OpenLink(action.app.listing))
+      }
+      SettingsAction.TapSourceCode -> {
+        _effectFlow.tryEmit(SettingsEffect.OpenLink(SOURCE_URL))
+      }
+      SettingsAction.TapFootnote -> {
+        _effectFlow.tryEmit(SettingsEffect.OpenInTab(WEBSITE_URL))
       }
       is SettingsAction.SetInterval -> {
         viewModelScope.launch { settings.setInterval(action.interval) }
@@ -76,3 +85,6 @@ class SettingsViewModel @Inject constructor(
 
   private fun missingApps(): List<OtherApp> = OtherApp.entries.filterNot { apps.has(it.packageName) }
 }
+
+private const val SOURCE_URL = "https://github.com/banasiak/SimpleNews"
+private const val WEBSITE_URL = "https://www.banasiak.com"
