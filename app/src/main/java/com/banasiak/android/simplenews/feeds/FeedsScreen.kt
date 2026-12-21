@@ -61,7 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +77,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -99,6 +100,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FetchError
+import com.banasiak.android.simplenews.ui.CollapsingTopBar
 import com.banasiak.android.simplenews.ui.FeedLogo
 import com.banasiak.android.simplenews.ui.GroupItem
 import com.banasiak.android.simplenews.ui.GroupTitle
@@ -168,18 +170,25 @@ fun FeedsView(
   var snackbarHeight by remember { mutableIntStateOf(0) }
   val lift = animateIntAsState((snackbarHeight - with(LocalDensity.current) { Dimen.snackbarMargin.roundToPx() }).coerceAtLeast(0))
 
+  val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
   Scaffold(
     // around the whole screen, so the keyboard can't cover the snackbar and its Undo
-    modifier = Modifier.imePadding(),
+    modifier = Modifier.imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
     topBar = {
-      TopAppBar(
-        title = { Text(stringResource(R.string.feeds)) },
+      CollapsingTopBar(
+        title = stringResource(R.string.feeds),
+        scrollBehavior = scrollBehavior,
         navigationIcon = {
           IconButton(onClick = { postAction(FeedsAction.Back) }) {
             Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
           }
         },
-        actions = { if (state.feeds.isNotEmpty()) FeedsMenu(postAction) }
+        actions = { if (state.feeds.isNotEmpty()) FeedsMenu(postAction) },
+        below = {
+          if (!state.loading && state.feeds.isNotEmpty()) {
+            SearchField(state.query, postAction, Modifier.align(Alignment.CenterHorizontally))
+          }
+        }
       )
     },
     floatingActionButton = {
@@ -205,7 +214,6 @@ fun FeedsView(
       if (state.feeds.isEmpty()) {
         NoFeeds(postAction)
       } else {
-        SearchField(state.query, postAction)
         FeedList(state, padding.calculateBottomPadding(), postAction)
       }
     }
@@ -221,7 +229,7 @@ fun FeedsView(
 }
 
 @Composable
-private fun SearchField(query: String, postAction: (FeedsAction) -> Unit) {
+private fun SearchField(query: String, postAction: (FeedsAction) -> Unit, modifier: Modifier = Modifier) {
   val focusManager = LocalFocusManager.current
   TextField(
     value = query,
@@ -250,7 +258,7 @@ private fun SearchField(query: String, postAction: (FeedsAction) -> Unit) {
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
     modifier =
-      Modifier
+      modifier
         .widthIn(max = Dimen.maxContent)
         .fillMaxWidth()
         .padding(start = Dimen.medium, end = Dimen.medium, bottom = Dimen.small)

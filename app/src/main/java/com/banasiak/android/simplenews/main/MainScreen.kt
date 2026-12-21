@@ -38,7 +38,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.ArticleId
+import com.banasiak.android.simplenews.ui.CollapsingTopBar
 import com.banasiak.android.simplenews.ui.FeedLogo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
@@ -148,10 +150,13 @@ fun MainView(
   snackbars: SnackbarHostState = remember { SnackbarHostState() },
   postAction: (MainAction) -> Unit = { }
 ) {
+  val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
   Scaffold(
+    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     topBar = {
-      TopAppBar(
-        title = { Text(stringResource(R.string.app_name)) },
+      CollapsingTopBar(
+        title = stringResource(R.string.app_name),
+        scrollBehavior = scrollBehavior,
         actions = {
           IconButton(onClick = { postAction(MainAction.ToggleHideRead) }) {
             Icon(
@@ -165,13 +170,13 @@ fun MainView(
           IconButton(onClick = { postAction(MainAction.TapSettings) }) {
             Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
           }
-        }
+        },
+        below = { if (state.folders.isNotEmpty()) FolderChips(state.folders, state.folder, postAction) }
       )
     },
     snackbarHost = { SnackbarHost(snackbars) }
   ) { padding ->
     Column(Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
-      if (state.folders.isNotEmpty()) FolderChips(state.folders, state.folder, postAction)
       when {
         state.loading -> {
           Centered { CircularProgressIndicator() }
