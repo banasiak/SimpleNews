@@ -8,7 +8,6 @@ import com.banasiak.android.simplenews.common.attempt
 import com.banasiak.android.simplenews.data.AddressResult
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FeedRepository
-import com.banasiak.android.simplenews.data.FetchError
 import com.banasiak.android.simplenews.data.RemovedFeed
 import com.banasiak.android.simplenews.data.feedHealth
 import com.banasiak.android.simplenews.data.logo
@@ -165,9 +164,9 @@ class FeedsViewModel @Inject constructor(
             is AddressResult.Saved -> null
             AddressResult.Found -> form
             is AddressResult.Choose -> form?.copy(choices = result.feeds, chosen = result.feeds.first())
-            AddressResult.Duplicate -> form?.copy(error = AddressError.DUPLICATE)
-            AddressResult.InvalidUrl -> form?.copy(error = AddressError.INVALID_URL)
-            is AddressResult.Failed -> form?.copy(error = result.error.toAddressError())
+            AddressResult.Duplicate -> form?.copy(error = AddressError.Duplicate)
+            AddressResult.InvalidUrl -> form?.copy(error = AddressError.InvalidUrl)
+            is AddressResult.Failed -> form?.copy(error = AddressError.Fetch(result.error))
           }
       )
   }
@@ -218,12 +217,3 @@ class FeedsViewModel @Inject constructor(
     }
   }
 }
-
-private fun FetchError.toAddressError(): AddressError =
-  when (this) {
-    FetchError.OFFLINE -> AddressError.OFFLINE
-    FetchError.NOT_FOUND -> AddressError.NOT_FOUND
-    FetchError.SERVER -> AddressError.SERVER
-    FetchError.TOO_LARGE -> AddressError.TOO_LARGE
-    FetchError.NOT_A_FEED -> AddressError.NOT_A_FEED
-  }

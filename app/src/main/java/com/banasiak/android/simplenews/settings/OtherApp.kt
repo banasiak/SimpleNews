@@ -1,9 +1,21 @@
 package com.banasiak.android.simplenews.settings
 
-/** The owner's other apps, which settings offers until each one is installed. */
-enum class OtherApp(val packageName: String) {
-  URL_SANITIZER("com.banasiak.android.simpleshare"),
-  COIN_FLIP("com.banasiak.coinflip");
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import com.banasiak.android.simplenews.R
+
+/**
+ * The owner's other apps, which settings offers until each one is installed. Each package also has
+ * to be named in the manifest's `<queries>`, or settings can't see that it's installed.
+ */
+enum class OtherApp(
+  val packageName: String,
+  @param:StringRes val title: Int,
+  @param:StringRes val summary: Int,
+  @param:DrawableRes val icon: Int
+) {
+  URL_SANITIZER("com.banasiak.android.simpleshare", R.string.url_sanitizer, R.string.url_sanitizer_summary, R.drawable.ic_url_sanitizer),
+  COIN_FLIP("com.banasiak.coinflip", R.string.coin_flip, R.string.coin_flip_summary, R.drawable.ic_coin_flip);
 
   val listing: String get() = "https://play.google.com/store/apps/details?id=$packageName"
 }

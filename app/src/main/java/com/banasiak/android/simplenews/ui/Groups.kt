@@ -2,6 +2,7 @@ package com.banasiak.android.simplenews.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -14,23 +15,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.banasiak.android.simplenews.ui.theme.Dimen
 
 @Composable
 fun GroupTitle(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
-  Text(
+  SectionLabel(
     text = text,
-    style = MaterialTheme.typography.titleSmall,
     color = color,
     modifier =
       modifier
         .widthIn(max = Dimen.maxContent)
         .fillMaxWidth()
         .padding(start = Dimen.large, end = Dimen.large, top = Dimen.large, bottom = Dimen.small)
-        .semantics { heading() }
   )
+}
+
+/** A heading over a section, styled like [GroupTitle], for a place that sets its own padding. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
+  Text(
+    text = text,
+    style = MaterialTheme.typography.titleSmall,
+    color = color,
+    modifier = modifier.semantics { heading() }
+  )
+}
+
+/** A card holding rows of its own, such as links, that looks like a group of [GroupItem]s. */
+@Composable
+fun GroupCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+  // capped before it fills, since a cap after fillMaxWidth can't narrow it
+  GroupSurface(MaterialTheme.shapes.large, modifier.widthIn(max = Dimen.maxContent).fillMaxWidth(), content = content)
 }
 
 /**
@@ -55,13 +73,10 @@ fun GroupItem(
   val inner: CornerSize = MaterialTheme.shapes.extraSmall.topStart
   val top = if (index == 0) outer else inner
   val bottom = if (index == count - 1) outer else inner
-  Column(
-    modifier
-      .widthIn(max = Dimen.maxContent)
-      .padding(start = Dimen.medium, end = Dimen.medium, bottom = if (index == count - 1) Dimen.none else Dimen.groupGap)
-      .clip(MaterialTheme.shapes.large.copy(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
-      .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-      .then(action)
+  GroupSurface(
+    shape = MaterialTheme.shapes.large.copy(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
+    modifier = modifier.padding(bottom = if (index == count - 1) Dimen.none else Dimen.groupGap),
+    action = action
   ) {
     ListItem(
       content = { Text(title) },
@@ -72,4 +87,18 @@ fun GroupItem(
     )
     below?.invoke()
   }
+}
+
+// [action] goes on after the clip, so a press doesn't show outside the corners
+@Composable
+private fun GroupSurface(shape: Shape, modifier: Modifier, action: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+  Column(
+    modifier
+      .widthIn(max = Dimen.maxContent)
+      .padding(horizontal = Dimen.medium)
+      .clip(shape)
+      .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+      .then(action),
+    content = content
+  )
 }

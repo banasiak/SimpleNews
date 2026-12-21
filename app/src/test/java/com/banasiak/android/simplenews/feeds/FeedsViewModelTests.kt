@@ -125,7 +125,8 @@ class FeedsViewModelTests {
       vm.postAction(FeedsAction.EditAddress("a.com"))
       vm.postAction(FeedsAction.EditFolder("news"))
       vm.postAction(FeedsAction.ConfirmAddress)
-      vm.stateFlow.value.addressForm shouldBeEqualTo AddressForm(address = "a.com", folder = "News", error = AddressError.NOT_A_FEED)
+      vm.stateFlow.value.addressForm shouldBeEqualTo
+        AddressForm(address = "a.com", folder = "News", error = AddressError.Fetch(FetchError.NOT_A_FEED))
     }
 
   @Test

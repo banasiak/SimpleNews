@@ -53,10 +53,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -92,7 +90,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -101,10 +98,15 @@ import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.FOLDER_ORDER
 import com.banasiak.android.simplenews.data.Feed
 import com.banasiak.android.simplenews.data.FetchError
+import com.banasiak.android.simplenews.ui.BackButton
+import com.banasiak.android.simplenews.ui.Centered
 import com.banasiak.android.simplenews.ui.CollapsingTopBar
 import com.banasiak.android.simplenews.ui.FeedLogo
 import com.banasiak.android.simplenews.ui.GroupItem
 import com.banasiak.android.simplenews.ui.GroupTitle
+import com.banasiak.android.simplenews.ui.Message
+import com.banasiak.android.simplenews.ui.SectionLabel
+import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.launch
@@ -126,15 +128,8 @@ fun FeedsScreen(viewModel: FeedsViewModel, onBack: () -> Unit) {
             snackbars.showSnackbar(resources.getString(R.string.added, effect.title))
           }
           is FeedsEffect.ShowRemoved -> {
-            // only the latest removal can be undone
-            snackbars.currentSnackbarData?.dismiss()
-            val result =
-              snackbars.showSnackbar(
-                message = resources.getString(R.string.removed, effect.title),
-                actionLabel = resources.getString(R.string.undo),
-                duration = SnackbarDuration.Long
-              )
-            if (result == SnackbarResult.ActionPerformed) viewModel.postAction(FeedsAction.UndoRemoveFeed)
+            val message = resources.getString(R.string.removed, effect.title)
+            if (snackbars.showUndo(message, resources.getString(R.string.undo))) viewModel.postAction(FeedsAction.UndoRemoveFeed)
           }
           is FeedsEffect.ShowImported -> {
             snackbars.showSnackbar(
@@ -179,11 +174,7 @@ fun FeedsView(
       CollapsingTopBar(
         title = stringResource(R.string.feeds),
         scrollBehavior = scrollBehavior,
-        navigationIcon = {
-          IconButton(onClick = { postAction(FeedsAction.Back) }) {
-            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-          }
-        },
+        navigationIcon = { BackButton { postAction(FeedsAction.Back) } },
         actions = { if (state.feeds.isNotEmpty()) FeedsMenu(postAction) },
         below = {
           if (!state.loading && state.feeds.isNotEmpty()) {
@@ -364,12 +355,8 @@ private fun FeedsMenu(postAction: (FeedsAction) -> Unit) {
 @Composable
 private fun NoFeeds(postAction: (FeedsAction) -> Unit) {
   val import = rememberImporter(postAction)
-  Column(
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(Dimen.medium, Alignment.CenterVertically),
-    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimen.large)
-  ) {
-    Text(stringResource(R.string.no_feeds), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+  Centered(Modifier.verticalScroll(rememberScrollState())) {
+    Message(stringResource(R.string.no_feeds))
     Button(onClick = { postAction(FeedsAction.TapAddFeed) }) { Text(stringResource(R.string.add_feed)) }
     OutlinedButton(onClick = import) { Text(stringResource(R.string.import_opml)) }
   }
@@ -391,7 +378,7 @@ private fun FeedSheet(row: FeedRow, folders: List<String>, postAction: (FeedsAct
   val feed = row.feed
   // a folder goes away with its last feed, but stays on offer here in case this feed left it by mistake
   val offered = remember(feed.id) { folders }
-  val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+  val sheetState = rememberExpandedSheetState()
   val scope = rememberCoroutineScope()
 
   ModalBottomSheet(onDismissRequest = { postAction(FeedsAction.CloseFeed) }, sheetState = sheetState) {
@@ -403,7 +390,7 @@ private fun FeedSheet(row: FeedRow, folders: List<String>, postAction: (FeedsAct
       ) {
         FeedLogo(feed.title, row.logoUrl, Dimen.logoLarge)
         Column {
-          Text(feed.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+          SheetTitle(feed.title)
           row.error?.let {
             Text(stringResource(it.message()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
           }
@@ -498,8 +485,7 @@ private fun ChipIcon(@DrawableRes icon: Int) {
 @Composable
 private fun NewFolderField(enabled: Boolean, onSave: (String) -> Unit) {
   var name by rememberSaveable { mutableStateOf("") }
-  val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { focus.requestFocus() }
+  val focus = rememberFocusOnShow()
   OutlinedTextField(
     value = name,
     onValueChange = { name = it },
@@ -523,23 +509,14 @@ internal fun AddSheet(form: AddressForm, folders: List<String>, postAction: (Fee
   val keyboard = LocalSoftwareKeyboardController.current
   ModalBottomSheet(
     onDismissRequest = { postAction(FeedsAction.CancelAddress) },
-    sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    sheetState = rememberExpandedSheetState()
   ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Dimen.large, end = Dimen.large, bottom = Dimen.medium)) {
-      Text(
-        text = stringResource(R.string.add_feed),
-        style = MaterialTheme.typography.titleLarge,
-        modifier = Modifier.padding(bottom = Dimen.medium).semantics { heading() }
-      )
+      SheetTitle(stringResource(R.string.add_feed), Modifier.padding(bottom = Dimen.medium))
       // an address that came from another app is ready to add, so the keyboard would only be in the way
       AddressField(form, stringResource(R.string.feed_address), postAction, focused = remember { form.address.isEmpty() })
       FeedChoices(form, postAction)
-      Text(
-        text = stringResource(R.string.folder),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = Dimen.medium, bottom = Dimen.small).semantics { heading() }
-      )
+      SectionLabel(stringResource(R.string.folder), Modifier.padding(top = Dimen.medium, bottom = Dimen.small))
       FolderChips(
         selected = form.folder,
         folders = folders,
@@ -580,8 +557,7 @@ private fun AddressDialog(form: AddressForm, postAction: (FeedsAction) -> Unit) 
 
 @Composable
 private fun AddressField(form: AddressForm, label: String, postAction: (FeedsAction) -> Unit, focused: Boolean = true) {
-  val focus = remember { FocusRequester() }
-  LaunchedEffect(Unit) { if (focused) focus.requestFocus() }
+  val focus = rememberFocusOnShow(focused)
   OutlinedTextField(
     value = form.address,
     onValueChange = { postAction(FeedsAction.EditAddress(it)) },
@@ -611,12 +587,7 @@ private fun FeedChoices(form: AddressForm, postAction: (FeedsAction) -> Unit) {
   val keyboard = LocalSoftwareKeyboardController.current
   LaunchedEffect(form.choices) { keyboard?.hide() }
   Column(Modifier.selectableGroup()) {
-    Text(
-      text = stringResource(R.string.choose_feed),
-      style = MaterialTheme.typography.titleSmall,
-      color = MaterialTheme.colorScheme.primary,
-      modifier = Modifier.padding(top = Dimen.medium, bottom = Dimen.small).semantics { heading() }
-    )
+    SectionLabel(stringResource(R.string.choose_feed), Modifier.padding(top = Dimen.medium, bottom = Dimen.small))
     form.choices.forEach { feed ->
       val selected = feed == form.chosen
       Row(
@@ -652,17 +623,48 @@ private fun FetchError.message(): Int =
     FetchError.NOT_A_FEED -> R.string.feed_error_not_a_feed
   }
 
+// worded for adding now, where a feed's own error is about its last update
 @StringRes
 private fun AddressError.message(): Int =
   when (this) {
-    AddressError.INVALID_URL -> R.string.add_error_invalid_url
-    AddressError.DUPLICATE -> R.string.add_error_duplicate
-    AddressError.OFFLINE -> R.string.add_error_offline
-    AddressError.NOT_FOUND -> R.string.add_error_not_found
-    AddressError.SERVER -> R.string.add_error_server
-    AddressError.TOO_LARGE -> R.string.add_error_too_large
-    AddressError.NOT_A_FEED -> R.string.add_error_not_a_feed
+    AddressError.InvalidUrl -> {
+      R.string.add_error_invalid_url
+    }
+    AddressError.Duplicate -> {
+      R.string.add_error_duplicate
+    }
+    is AddressError.Fetch -> {
+      when (error) {
+        FetchError.OFFLINE -> R.string.add_error_offline
+        FetchError.NOT_FOUND -> R.string.add_error_not_found
+        FetchError.SERVER -> R.string.add_error_server
+        FetchError.TOO_LARGE -> R.string.add_error_too_large
+        FetchError.NOT_A_FEED -> R.string.add_error_not_a_feed
+      }
+    }
   }
+
+// skips the half-open position, so the sheet always opens fully
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberExpandedSheetState() =
+  rememberBottomSheetState(
+    SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+  )
+
+@Composable
+private fun SheetTitle(text: String, modifier: Modifier = Modifier) {
+  Text(text, style = MaterialTheme.typography.titleLarge, modifier = modifier.semantics { heading() })
+}
+
+// returns a requester for a field that takes the focus when it first shows, if [enabled]
+@Composable
+private fun rememberFocusOnShow(enabled: Boolean = true): FocusRequester {
+  val focus = remember { FocusRequester() }
+  LaunchedEffect(Unit) { if (enabled) focus.requestFocus() }
+  return focus
+}
 
 @PreviewLightDark
 @Composable

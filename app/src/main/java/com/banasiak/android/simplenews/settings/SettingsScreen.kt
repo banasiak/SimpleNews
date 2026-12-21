@@ -1,9 +1,7 @@
 package com.banasiak.android.simplenews.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -18,13 +16,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -48,16 +42,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.UpdateInterval
+import com.banasiak.android.simplenews.extensions.startOtherApp
+import com.banasiak.android.simplenews.ui.BackButton
+import com.banasiak.android.simplenews.ui.GroupCard
 import com.banasiak.android.simplenews.ui.GroupItem
 import com.banasiak.android.simplenews.ui.GroupTitle
 import com.banasiak.android.simplenews.ui.LinkRow
+import com.banasiak.android.simplenews.ui.ResumeEffect
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
-import timber.log.Timber
 
 private val MIN_LABEL_SIZE = 8.sp
 
@@ -75,10 +71,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onFeeds: ()
       }
     }
   }
-  LifecycleResumeEffect(viewModel) {
-    viewModel.postAction(SettingsAction.Resume)
-    onPauseOrDispose { }
-  }
+  ResumeEffect(viewModel) { viewModel.postAction(SettingsAction.Resume) }
   SettingsView(state, viewModel::postAction)
 }
 
@@ -89,11 +82,7 @@ fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { 
     topBar = {
       TopAppBar(
         title = { Text(stringResource(R.string.settings)) },
-        navigationIcon = {
-          IconButton(onClick = { postAction(SettingsAction.Back) }) {
-            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-          }
-        }
+        navigationIcon = { BackButton { postAction(SettingsAction.Back) } }
       )
     }
   ) { padding ->
@@ -121,11 +110,7 @@ fun SettingsView(state: SettingsState, postAction: (SettingsAction) -> Unit = { 
 }
 
 private fun Context.openStore(url: String) {
-  try {
-    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-  } catch (e: ActivityNotFoundException) {
-    Timber.w(e, "No app for the store listing")
-  }
+  startOtherApp("the store listing") { startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
 
 @Composable
@@ -170,45 +155,20 @@ private fun UpdateSettingsRows(state: SettingsState, postAction: (SettingsAction
 private fun OtherAppRows(otherApps: List<OtherApp>, postAction: (SettingsAction) -> Unit) {
   if (otherApps.isEmpty()) return
   GroupTitle(stringResource(R.string.more_apps))
-  Card(
-    shape = MaterialTheme.shapes.large,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    modifier = Modifier.widthIn(max = Dimen.maxContent).fillMaxWidth().padding(horizontal = Dimen.medium)
-  ) {
+  GroupCard {
     otherApps.forEach { app ->
       LinkRow(
-        title = stringResource(app.title()),
-        supporting = stringResource(app.summary()),
+        title = stringResource(app.title),
+        supporting = stringResource(app.summary),
         onClickLabel = stringResource(R.string.open_in_play),
         onClick = { postAction(SettingsAction.TapOtherApp(app)) },
         leading = {
-          Image(painterResource(app.icon()), contentDescription = null, modifier = Modifier.clip(CircleShape))
+          Image(painterResource(app.icon), contentDescription = null, modifier = Modifier.clip(CircleShape))
         }
       )
     }
   }
 }
-
-@StringRes
-private fun OtherApp.title(): Int =
-  when (this) {
-    OtherApp.URL_SANITIZER -> R.string.url_sanitizer
-    OtherApp.COIN_FLIP -> R.string.coin_flip
-  }
-
-@StringRes
-private fun OtherApp.summary(): Int =
-  when (this) {
-    OtherApp.URL_SANITIZER -> R.string.url_sanitizer_summary
-    OtherApp.COIN_FLIP -> R.string.coin_flip_summary
-  }
-
-@DrawableRes
-private fun OtherApp.icon(): Int =
-  when (this) {
-    OtherApp.URL_SANITIZER -> R.drawable.ic_url_sanitizer
-    OtherApp.COIN_FLIP -> R.drawable.ic_coin_flip
-  }
 
 @Composable
 private fun IntervalButtons(selected: UpdateInterval, onSelect: (UpdateInterval) -> Unit) {

@@ -1,6 +1,5 @@
 package com.banasiak.android.simplenews.main
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.browser.customtabs.CustomTabsIntent
@@ -27,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,10 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -69,23 +68,25 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.banasiak.android.simplenews.R
 import com.banasiak.android.simplenews.data.ArticleId
+import com.banasiak.android.simplenews.extensions.startOtherApp
+import com.banasiak.android.simplenews.ui.Centered
 import com.banasiak.android.simplenews.ui.CollapsingTopBar
 import com.banasiak.android.simplenews.ui.FeedLogo
+import com.banasiak.android.simplenews.ui.Message
+import com.banasiak.android.simplenews.ui.ResumeEffect
+import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.launch
-import timber.log.Timber
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -108,10 +109,7 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> 
   val resources = LocalResources.current
   val snackbars = remember { SnackbarHostState() }
 
-  LifecycleResumeEffect(viewModel) {
-    viewModel.postAction(MainAction.Resume)
-    onPauseOrDispose { }
-  }
+  ResumeEffect(viewModel) { viewModel.postAction(MainAction.Resume) }
   LaunchedEffect(viewModel) {
     viewModel.effectFlow.collect { effect ->
       when (effect) {
@@ -122,15 +120,14 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> 
         }
         is MainEffect.ShowMarkedRead -> {
           launch {
-            // the message names only the latest change
-            snackbars.currentSnackbarData?.dismiss()
-            val result =
-              snackbars.showSnackbar(
-                message = resources.getQuantityString(R.plurals.marked_read, effect.ids.size, effect.ids.size),
-                actionLabel = resources.getString(R.string.undo),
-                duration = SnackbarDuration.Long
+            val message = resources.getQuantityString(R.plurals.marked_read, effect.ids.size, effect.ids.size)
+            if (snackbars.showUndo(
+                message,
+                resources.getString(R.string.undo)
               )
-            if (result == SnackbarResult.ActionPerformed) viewModel.postAction(MainAction.UndoMarkAllRead(effect.ids))
+            ) {
+              viewModel.postAction(MainAction.UndoMarkAllRead(effect.ids))
+            }
           }
         }
         MainEffect.ShowRefreshFailed -> {
@@ -149,16 +146,12 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: () -> 
 }
 
 private fun Context.openArticle(url: String): Boolean =
-  try {
+  startOtherApp("the article") {
     CustomTabsIntent
       .Builder()
       .setShowTitle(true)
       .build()
       .launchUrl(this, url.toUri())
-    true
-  } catch (e: ActivityNotFoundException) {
-    Timber.w(e, "No browser")
-    false
   }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -227,7 +220,7 @@ fun MainView(
           Centered { CircularProgressIndicator() }
         }
         !state.hasFeeds -> {
-          Centered {
+          Centered(Modifier.verticalScroll(rememberScrollState())) {
             Message(stringResource(R.string.no_feeds))
             Button(onClick = { postAction(MainAction.TapFeeds) }) { Text(stringResource(R.string.add_feeds)) }
           }
@@ -285,7 +278,7 @@ private fun ArticleList(
       pinnedDay(listState.layoutInfo.visibleItemsInfo, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
     }
   }
-  val publishedAt = remember(state.days) { state.days.flatMap { it.articles }.associate { it.key() to it.publishedAt } }
+  val publishedAt = remember(state.days) { state.days.flatMap { it.articles }.associate { it.id to it.publishedAt } }
   var shownFolder by remember { mutableStateOf(state.folder) }
   LaunchedEffect(state.folder) {
     if (shownFolder != state.folder) {
@@ -313,15 +306,13 @@ private fun ArticleList(
         val hour = pinned?.takeIf { it.headerKey == section.day.name }?.let { publishedAt[it.articleKey] }
         DayHeader(section.day, hour?.let { hourFormat.format(startOfHour(it)) })
       }
-      items(section.articles, key = { it.key() }, contentType = { ARTICLE_TYPE }) { article ->
+      items(section.articles, key = { it.id }, contentType = { ARTICLE_TYPE }) { article ->
         val time = remember(timeFormat, article.publishedAt) { timeFormat.format(Date(article.publishedAt)) }
         ArticleItem(article, time, postAction, if (state.hideRead) Modifier.animateItem() else Modifier)
       }
     }
   }
 }
-
-private fun ArticleCard.key(): String = "${id.feedId} ${id.guid}"
 
 // "3 PM", or "15:00" on a phone set to the 24-hour clock
 private fun hourFormat(context: Context): java.text.DateFormat {
@@ -441,20 +432,6 @@ private fun ArticleImage(url: String?) {
         .clip(MaterialTheme.shapes.small)
         .background(MaterialTheme.colorScheme.surfaceVariant)
   )
-}
-
-@Composable
-private fun Centered(content: @Composable () -> Unit) {
-  Column(
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(Dimen.medium, Alignment.CenterVertically),
-    modifier = Modifier.fillMaxSize().padding(Dimen.large)
-  ) { content() }
-}
-
-@Composable
-private fun Message(text: String) {
-  Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
 }
 
 @PreviewLightDark
