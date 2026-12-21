@@ -42,6 +42,10 @@ You need JDK 21 and the Android SDK.
 
 Run `format` and `check` as separate commands, `format` first.
 
+A debug build is `com.banasiak.android.simplenews.debug`, with a red DEBUG band on its icon. It
+installs beside the version from Google Play rather than over it, and keeps its own feeds and
+settings.
+
 ## Built with
 
 Kotlin, Jetpack Compose, Navigation 3, Room, DataStore, WorkManager, Hilt, OkHttp, Coil, jsoup, and
