@@ -19,7 +19,7 @@ android {
     applicationId = "com.banasiak.android.simplenews"
     minSdk = 29
     targetSdk = 37
-    versionCode = 1
+    versionCode = 2
     versionName = versionCode.toString()
   }
 

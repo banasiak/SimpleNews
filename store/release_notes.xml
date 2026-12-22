@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <release_notes>
   <en-US>
-The first release of Simple News.
+- A new setting marks articles as read when you scroll past them.
+- The article list waits for your feeds to finish updating, instead of changing as each one arrives.
+- If Android closes the app, it opens again to the article you were reading.
+- When you have no feeds, the main screen lets you add or import them right away.
+- Pull to refresh has a new animation, and a light tap when you've pulled far enough.
   </en-US>
 </release_notes>
