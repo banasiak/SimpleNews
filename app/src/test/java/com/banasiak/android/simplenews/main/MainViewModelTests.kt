@@ -82,6 +82,13 @@ class MainViewModelTests {
   private fun MainViewModel.shown() = stateFlow.value.days.map { section -> section.day to section.articles.map { it.title } }
 
   @Test
+  fun `a saved state of the wrong type is ignored`() =
+    runTest {
+      // another app's intent can put anything under the key the state is saved with
+      viewModel(SavedStateHandle(mapOf("state" to "hello"))).stateFlow.value.folder shouldBeEqualTo null
+    }
+
+  @Test
   fun `splits the days at local midnight`() =
     runTest {
       val vm = viewModel()

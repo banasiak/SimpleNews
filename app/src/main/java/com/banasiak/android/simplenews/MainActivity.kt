@@ -37,6 +37,9 @@ data class FeedsRoute(val start: FeedsStart? = null) : NavKey
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    // any app can start this with any extras, and a ViewModel's saved state starts from them. The
+    // app itself sends none
+    intent.replaceExtras(null as Bundle?)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     setContent {

@@ -12,8 +12,9 @@ fun <T> SavedStateHandle.save(state: T) {
   this.set("state", state)
 }
 
-fun <T> SavedStateHandle.restore(): T? {
-  val state = this.get<T>("state")
+/** Returns the saved state, or null if there's none or it isn't a [T]. */
+inline fun <reified T> SavedStateHandle.restore(): T? {
+  val state = this.get<Any?>("state") as? T
   Timber.d("Loaded state from SavedStateHandle: $state")
   return state
 }
