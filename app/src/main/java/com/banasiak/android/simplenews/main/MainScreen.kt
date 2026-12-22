@@ -31,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -43,6 +44,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -60,10 +64,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -92,6 +98,8 @@ import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -152,7 +160,7 @@ fun MainScreen(viewModel: MainViewModel, onSettings: () -> Unit, onFeeds: (Feeds
   MainView(state, snackbars, viewModel::postAction)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainView(
   state: MainState,
@@ -235,9 +243,13 @@ fun MainView(
           NoFeeds(onAdd = { postAction(MainAction.TapAddFeed) }, onImport = { postAction(MainAction.TapImport) })
         }
         else -> {
+          val pullState = rememberPullToRefreshState()
+          ThresholdHaptic(pullState, state.refreshing)
           PullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = { postAction(MainAction.Refresh) },
+            state = pullState,
+            indicator = { PullToRefreshDefaults.LoadingIndicator(pullState, state.refreshing, Modifier.align(Alignment.TopCenter)) },
             modifier = Modifier.fillMaxSize()
           ) {
             ArticleList(state, listState, padding.calculateBottomPadding(), { newestSeen = maxOf(newestSeen, it) }, postAction)
@@ -245,6 +257,26 @@ fun MainView(
         }
       }
     }
+  }
+}
+
+/** Taps once when a pull goes far enough to refresh. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThresholdHaptic(pullState: PullToRefreshState, refreshing: Boolean) {
+  val haptics = LocalHapticFeedback.current
+  val isRefreshing by rememberUpdatedState(refreshing)
+  LaunchedEffect(pullState) {
+    // only as a finger drags past the threshold, which moves the indicator without animating it.
+    // The indicator also sits at the threshold during a refresh, gets there by animating when a
+    // refresh starts with no pull, and comes back there when its saved position is restored. The
+    // three values are read together, so a refresh that ends just as the animation lands can't
+    // count. Material refreshes only past the threshold, not at it
+    snapshotFlow { pullState.distanceFraction > 1f && !pullState.isAnimating && !isRefreshing }
+      .distinctUntilChanged()
+      .drop(1)
+      .filter { it }
+      .collect { haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
   }
 }
 

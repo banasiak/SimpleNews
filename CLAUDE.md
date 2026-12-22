@@ -108,6 +108,14 @@ class the ViewModels and the worker use to reach feeds and articles.
   An article that arrives late, with a date older than that, isn't counted.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
+- **The pull-to-refresh indicator is Material's expressive
+  `PullToRefreshDefaults.LoadingIndicator`,** which Material 3 1.5.0 marks experimental. Check it
+  after every Material bump. A ring that filled as feeds finished, and the indicator's version that
+  changes shape with progress, were tried and turned down by the owner.
+- **The tick on a pull fires only while a finger drags past the threshold** (`ThresholdHaptic` in
+  `main/MainScreen.kt`). The indicator also sits at the threshold during a refresh and when it ends,
+  animates there for a refresh with no pull, and can be restored there, and none of those should
+  tick.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.
   It sets the schedule at every start, even when nothing changed, and must not check the old one
   first. After the app is swiped away from recents, WorkManager 2.12.0 takes the next start for a
