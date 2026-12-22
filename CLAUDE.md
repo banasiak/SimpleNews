@@ -90,8 +90,11 @@ class the ViewModels and the worker use to reach feeds and articles.
   `LazyListState` saves an index. After Android ends the app, read articles that had been kept in
   the list are hidden, so the index points elsewhere, and with read articles hidden the list was
   seen reopening at its top. Once the list has loaded, it scrolls back to that article, or to the
-  next one by date if it's gone. Marking articles read by scrolling waits until then, so the jump
-  doesn't count as reading past what it skips.
+  next one in the list's order (date, then title) if it's gone. It doesn't scroll when the article
+  is already on screen, as after a return from Settings or a rotation, where moving it would only
+  nudge the list. An empty list ends the restore too, or the saved article would jump the list when
+  articles next arrive. Marking articles read by scrolling waits until then, so the jump doesn't
+  count as reading past what it skips.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.

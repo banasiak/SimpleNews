@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,6 +90,7 @@ import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -269,8 +271,8 @@ private fun ArticleList(
       pinnedDay(listState.layoutInfo.visibleItemsInfo, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
     }
   }
-  val publishedAt = remember(state.days) { state.days.flatMap { it.articles }.associate { it.id to it.publishedAt } }
-  val restoring = rememberRestoredPosition(state.days, listState, publishedAt)
+  val cards = remember(state.days) { state.days.flatMap { it.articles }.associateBy { it.id } }
+  val restoring = rememberRestoredPosition(state.days, listState, cards)
   // a restore jumps the list, which mustn't count as reading past what it skips
   if (state.markReadOnScroll && !restoring) MarkReadOnScroll(listState, postAction)
   var shownFolder by remember { mutableStateOf(state.folder) }
@@ -305,7 +307,7 @@ private fun ArticleList(
     }
     state.days.forEach { section ->
       stickyHeader(key = section.day.name, contentType = DAY_TYPE) {
-        val hour = pinned?.takeIf { it.headerKey == section.day.name }?.let { publishedAt[it.articleKey] }
+        val hour = pinned?.takeIf { it.headerKey == section.day.name }?.let { cards[it.articleKey]?.publishedAt }
         DayHeader(section.day, hour?.let { hourFormat.format(startOfHour(it)) })
       }
       items(section.articles, key = { it.id }, contentType = { ARTICLE_TYPE }) { article ->
@@ -322,19 +324,31 @@ private fun ArticleList(
  * true until the list is back.
  */
 @Composable
-private fun rememberRestoredPosition(days: List<DaySection>, listState: LazyListState, publishedAt: Map<ArticleId, Long>): Boolean {
+private fun rememberRestoredPosition(days: List<DaySection>, listState: LazyListState, cards: Map<ArticleId, ArticleCard>): Boolean {
   var anchor by rememberSaveable { mutableStateOf<ListAnchor?>(null) }
-  var restoring by remember { mutableStateOf(anchor != null) }
-  val dates by rememberUpdatedState(publishedAt)
-  LaunchedEffect(restoring, days) {
-    if (!restoring || days.isEmpty()) return@LaunchedEffect
-    anchor?.let { saved -> anchorPosition(days, saved)?.let { (index, offset) -> listState.scrollToItem(index, offset) } }
+  // read without observing it, or each new anchor while scrolling would rebuild the list
+  var restoring by remember { mutableStateOf(Snapshot.withoutReadObservation { anchor } != null) }
+  val latestCards by rememberUpdatedState(cards)
+  LaunchedEffect(restoring) {
+    if (!restoring) return@LaunchedEffect
+    snapshotFlow { listState.layoutInfo.visibleItemsInfo }.first { it.isNotEmpty() }
+    val saved = anchor
+    // already on screen after a return from another screen or a rotation, where moving it would only nudge the list.
+    // A list with nothing in it ends the restore too, or the anchor would jump the list when articles next arrive
+    if (saved != null && listState.layoutInfo.visibleItemsInfo.none { it.key == saved.id }) {
+      anchorPosition(days, saved)?.let { (index, offset) -> listState.scrollToItem(index, offset) }
+    }
     restoring = false
   }
   LaunchedEffect(listState, restoring) {
     if (restoring) return@LaunchedEffect
     snapshotFlow {
-      listAnchor(listState.layoutInfo.visibleItemsInfo, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, dates)
+      listAnchor(
+        listState.layoutInfo.visibleItemsInfo,
+        listState.firstVisibleItemIndex,
+        listState.firstVisibleItemScrollOffset,
+        latestCards
+      )
     }.collect { anchor = it }
   }
   return restoring

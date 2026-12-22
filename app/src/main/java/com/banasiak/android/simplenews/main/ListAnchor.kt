@@ -7,19 +7,20 @@ import kotlinx.parcelize.Parcelize
 
 /** The article at the top of the list, saved so the list can come back to it after Android ends the app. */
 @Parcelize
-data class ListAnchor(val id: ArticleId, val publishedAt: Long, val scrollOffset: Int) : Parcelable
+// the title breaks ties between articles with the same date, the way the list sorts them
+data class ListAnchor(val id: ArticleId, val publishedAt: Long, val title: String, val scrollOffset: Int) : Parcelable
 
 /**
  * Returns the first article on screen, or null when the list is at its top. [items] are the list's visible items,
- * which include a pinned day header, and [publishedAt] holds each article's date.
+ * which include a pinned day header, and [cards] holds the articles in the list.
  */
-fun listAnchor(items: List<LazyListItemInfo>, firstIndex: Int, firstOffset: Int, publishedAt: Map<ArticleId, Long>): ListAnchor? {
+fun listAnchor(items: List<LazyListItemInfo>, firstIndex: Int, firstOffset: Int, cards: Map<ArticleId, ArticleCard>): ListAnchor? {
   if (firstIndex == 0 && firstOffset == 0) return null
   val article = items.filter { it.index >= firstIndex && it.key is ArticleId }.minByOrNull { it.index } ?: return null
   val id = article.key as ArticleId
-  val date = publishedAt[id] ?: return null
+  val card = cards[id] ?: return null
   // below a day header, the article's own top is on screen
-  return ListAnchor(id, date, if (article.index == firstIndex) firstOffset else 0)
+  return ListAnchor(id, card.publishedAt, card.title, if (article.index == firstIndex) firstOffset else 0)
 }
 
 /**
@@ -35,10 +36,14 @@ fun anchorPosition(days: List<DaySection>, anchor: ListAnchor): Pair<Int, Int>? 
     index++
     section.articles.forEach { article ->
       if (article.id == anchor.id) return index to anchor.scrollOffset
-      if (next == null && article.publishedAt <= anchor.publishedAt) next = index
+      if (next == null && article.comesAfter(anchor)) next = index
       last = index
       index++
     }
   }
   return (next ?: last)?.let { it to 0 }
 }
+
+// in the order of ArticleDao's query: newest first, then by title
+private fun ArticleCard.comesAfter(anchor: ListAnchor): Boolean =
+  publishedAt < anchor.publishedAt || (publishedAt == anchor.publishedAt && title > anchor.title)
