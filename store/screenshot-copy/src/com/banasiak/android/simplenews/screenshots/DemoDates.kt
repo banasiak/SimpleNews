@@ -11,6 +11,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.time.Clock
 import java.time.Duration
+import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -25,7 +26,9 @@ class DemoDates(private val clock: Clock) : Interceptor {
     val response = chain.proceed(request)
     if (request.url.host != BLOG_HOST || request.url.encodedPath != FEED_PATH || !response.isSuccessful) return response
 
-    val now = ZonedDateTime.now(clock)
+    // later in the day, the newest posts would all land on today and push yesterday off the
+    // screen. screenshots.sh sets the status bar's clock to the same time
+    val now = ZonedDateTime.now(clock).let { minOf(it, it.with(SHOT_TIME)) }
     var item = 0
     val feed =
       PUB_DATE.replace(response.body.string()) { match ->
@@ -45,6 +48,7 @@ class DemoDates(private val clock: Clock) : Interceptor {
   private companion object {
     const val BLOG_HOST = "blog.banasiak.com"
     const val FEED_PATH = "/index.xml"
+    val SHOT_TIME: LocalTime = LocalTime.of(10, 30)
     val PUB_DATE = Regex("<pubDate>[^<]*</pubDate>")
 
     // how long ago each of the newest posts appears to have been published, newest first

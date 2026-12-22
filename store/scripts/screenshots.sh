@@ -60,12 +60,17 @@ adb shell cmd uimode night yes >/dev/null
 adb shell settings put global sysui_demo_allowed 1
 adb shell settings put global sysui_tuner_demo_on 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
-# the clock shows the real time, so it agrees with the times on the articles, which the copy dates
-# relative to now. Sent again before every shot, so a real battery update can't replace the demo one
+# the clock agrees with the times on the articles. The copy dates them relative to now, or to
+# 10:30 AM once it's later than that (SHOT_TIME in DemoDates). Sent again before every shot, so a
+# real battery update can't replace the demo one
 demo_state() {
-  demo clock -e hhmm "$(date +%H%M)"
+  local hhmm
+  hhmm=$(adb shell date +%H%M | tr -d '\r')
+  [ "$((10#$hhmm))" -gt 1030 ] && hhmm=1030
+  demo clock -e hhmm "$hhmm"
   demo network -e wifi show -e level 4 -e fully true
-  demo battery -e level 100 -e plugged false
+  # defender is off too, or a phone held at 80% on a charger shows a green battery and a shield
+  demo battery -e level 100 -e plugged false -e defender false
   demo notifications -e visible false
   demo status -e volume hide -e bluetooth hide -e location hide -e alarm hide -e zen hide -e mute hide \
     -e speakerphone hide -e sync hide -e cast hide -e hotspot hide -e managed_profile hide
@@ -99,7 +104,12 @@ adb shell input swipe 540 700 540 2000 300
 ui wait Settings
 ui tap Settings
 ui wait Feeds
+# a short drag, so the About card and its Release badge fit below the Reading group
+adb shell input swipe 540 1800 540 1550 800
+sleep 1
 shot 4
+adb shell input swipe 540 700 540 2000 300
+ui wait Feeds
 ui tap Feeds
 ui wait "Cesspool of Knowledge"
 shot 3

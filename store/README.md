@@ -78,7 +78,7 @@ write them somewhere else. Leave the phone alone while it runs.
 | 1 | The main screen, opened fresh, with today's and yesterday's articles |
 | 2 | The main screen scrolled a little, with the header showing the hour, such as "Today @ 6 AM" |
 | 3 | Feeds |
-| 4 | Settings, with the About card showing a release build |
+| 4 | Settings, dragged a little so the Reading group and the About card both fit, with the About card showing a release build |
 
 They're the phone's own screen, 1080×2424 on a Pixel 9a, with no device frame, because Play's
 guidance says to avoid device imagery. Play allows a long side up to 2.3 times the short side, and
@@ -97,10 +97,15 @@ then uninstalls it at the end.
   `screenshot-copy/src` rewrites the newest nine posts' dates in the blog's feed, as the copy
   downloads it, to between 12 minutes and 33 hours ago. It joins the app's HTTP client through the
   `@ExtraInterceptors` set, which the app itself leaves empty.
+- **After 10:30 AM, the dates count back from 10:30 AM instead of from now.** Later in the day, most
+  of the nine posts would land on today, and the main screen would have no room left for yesterday.
+  Without it, a run at 7 PM failed, waiting for "Yesterday" to appear.
 - **The status bar is in System UI's demo mode,** with the same two settings as Developer options'
-  "Enable demo mode" and "Show demo mode". The script sets a full Wi-Fi signal and battery and
-  hides the notification and status icons. The clock shows the real time, so it agrees with the
-  times on the articles.
+  "Enable demo mode" and "Show demo mode". The script sets a full Wi-Fi signal and battery and hides
+  the notification and status icons. It also turns off the battery's defender state. Without that, a
+  phone held at 80% on a charger showed a green battery with a shield beside it, on a Pixel 9a
+  running Android 17. The clock shows the phone's time, but never later than 10:30 AM, so it agrees
+  with the times on the articles.
 - **It switches the phone to dark mode while it runs.** When it exits, including on a failure,
   dark mode and the demo mode settings go back to what they were.
 
