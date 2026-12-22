@@ -16,10 +16,12 @@ data class FetchState(
   val error: FetchError? = null,
   val feedImageUrl: String? = null,
   val logoUrl: String? = null,
-  val logoCheckedAt: Long? = null
+  val logoCheckedAt: Long? = null,
+  // when the feed last took too long to read, in milliseconds
+  val slowAt: Long? = null
 )
 
 /** The logo to show: the website's own, or else the image that the feed names. */
 val FetchState.logo: String? get() = logoUrl ?: feedImageUrl
 
-enum class FetchError { OFFLINE, NOT_FOUND, SERVER, TOO_LARGE, NOT_A_FEED }
+enum class FetchError { OFFLINE, NOT_FOUND, SERVER, TOO_LARGE, NOT_A_FEED, TOO_SLOW }

@@ -6,6 +6,7 @@ import com.banasiak.android.simplenews.common.startOfYesterday
 import com.banasiak.android.simplenews.feed.FeedFetcher
 import com.banasiak.android.simplenews.feed.FeedParser
 import com.banasiak.android.simplenews.feed.FetchResult
+import com.banasiak.android.simplenews.feed.ParseResult
 import com.banasiak.android.simplenews.feed.ParsedFeed
 import com.banasiak.android.simplenews.feed.SiteFeed
 import com.banasiak.android.simplenews.feed.siteFeeds
@@ -96,6 +97,10 @@ class FeedRepository @Inject constructor(
 
   private suspend fun refresh(feed: Feed, since: Instant): Boolean {
     val state = latestState(feed)
+    // a parse past its time limit keeps running, so the feed waits whatever it serves next, or a
+    // feed that changes at every fetch would start another one each time
+    if (state.slowWait(clock.instant())) return false
+    var slowAt = state.slowAt
     val error =
       when (val result = fetcher.fetch(feed.url, state.etag, state.lastModified)) {
         is FetchResult.Failure -> {
@@ -105,18 +110,27 @@ class FeedRepository @Inject constructor(
           null
         }
         is FetchResult.Success -> {
-          val parsed = parser.parse(result.text, result.url, since)
-          if (parsed != null) {
-            ifCurrent(feed) {
-              save(feed, latestState(feed), result, parsed, since)
-              fillIn(feed, parsed)
+          when (val parsed = parser.parse(result.text, result.url, since)) {
+            is ParseResult.Parsed -> {
+              ifCurrent(feed) {
+                save(feed, latestState(feed), result, parsed.feed, since)
+                fillIn(feed, parsed.feed)
+              }
+              return true
             }
-            return true
+            ParseResult.NotAFeed -> {
+              FetchError.NOT_A_FEED
+            }
+            ParseResult.TooSlow -> {
+              slowAt = clock.millis()
+              FetchError.TOO_SLOW
+            }
           }
-          FetchError.NOT_A_FEED
         }
       }
-    if (error != state.error) ifCurrent(feed) { articleDao.saveState(latestState(feed).copy(error = error)) }
+    if (error != state.error || slowAt != state.slowAt) {
+      ifCurrent(feed) { articleDao.saveState(latestState(feed).copy(error = error, slowAt = slowAt)) }
+    }
     return error == null
   }
 
@@ -160,6 +174,7 @@ class FeedRepository @Inject constructor(
         etag = result.etag,
         lastModified = result.lastModified,
         error = null,
+        slowAt = null,
         feedImageUrl = parsed.imageUrl
       )
     )
@@ -252,14 +267,21 @@ class FeedRepository @Inject constructor(
     if (feedDao.byUrl(url).let { it != null && it.id != feedId }) return AddressResult.Duplicate
     val since = clock.startOfYesterday()
     val first = fetcher.fetch(url).successOr { return it }
-    parser.parse(first.text, first.url, since)?.let { return save(Found(url, first, it), since) }
+    when (val parsed = parser.parse(first.text, first.url, since)) {
+      is ParseResult.Parsed -> return save(Found(url, first, parsed.feed), since)
+      ParseResult.TooSlow -> return AddressResult.Failed(FetchError.TOO_SLOW)
+      ParseResult.NotAFeed -> Unit
+    }
 
     val feeds = siteFeeds(first.text, first.url)
     if (feeds.size > 1) return AddressResult.Choose(feeds)
     val linked = feeds.firstOrNull()?.url ?: return AddressResult.Failed(FetchError.NOT_A_FEED)
     val result = fetcher.fetch(linked).successOr { return it }
-    return parser.parse(result.text, result.url, since)?.let { save(Found(linked, result, it), since) }
-      ?: AddressResult.Failed(FetchError.NOT_A_FEED)
+    return when (val parsed = parser.parse(result.text, result.url, since)) {
+      is ParseResult.Parsed -> save(Found(linked, result, parsed.feed), since)
+      ParseResult.TooSlow -> AddressResult.Failed(FetchError.TOO_SLOW)
+      ParseResult.NotAFeed -> AddressResult.Failed(FetchError.NOT_A_FEED)
+    }
   }
 
   // a fetch without an ETag shouldn't be answered with "not modified", so that counts as a server error
@@ -320,11 +342,19 @@ class FeedRepository @Inject constructor(
     return coroutineScope { map { async { permits.withPermit { transform(it) } } }.awaitAll() }
   }
 
+  // true for a day after the feed took too long to read. A time in the future, after the clock was
+  // set back, doesn't count, or the wait could last until the clock caught up
+  private fun FetchState.slowWait(now: Instant): Boolean {
+    val at = slowAt?.let(Instant::ofEpochMilli) ?: return false
+    return at <= now && Duration.between(at, now) < SLOW_RETRY
+  }
+
   private class Found(val url: String, val result: FetchResult.Success, val parsed: ParsedFeed)
 
   private companion object {
     const val MAX_CONCURRENT = 6
     val LOGO_LIFETIME: Duration = Duration.ofDays(30)
     val LOGO_RETRY: Duration = Duration.ofDays(1)
+    val SLOW_RETRY: Duration = Duration.ofDays(1)
   }
 }

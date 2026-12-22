@@ -9,6 +9,7 @@ import com.banasiak.android.simplenews.feedDatabase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.spyk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -17,8 +18,10 @@ import org.amshove.kluent.shouldBeInstanceOf
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.time.Duration.Companion.milliseconds
 
 class FeedRepositoryTests {
   private val feedDatabase = feedDatabase()
@@ -30,7 +33,14 @@ class FeedRepositoryTests {
 
   // a second repository over the same databases, for a test that moves the clock
   private fun repository(at: Instant) =
-    FeedRepository(feedDatabase.feedDao(), articles, fetcher, RssFeedParser(), Clock.fixed(at, ZoneOffset.UTC), Dispatchers.Unconfined)
+    FeedRepository(
+      feedDatabase.feedDao(),
+      articles,
+      fetcher,
+      RssFeedParser(Dispatchers.Default),
+      Clock.fixed(at, ZoneOffset.UTC),
+      Dispatchers.Unconfined
+    )
 
   @AfterEach
   fun close() {
@@ -97,6 +107,53 @@ class FeedRepositoryTests {
       repository.add("example.com", null) shouldBeEqualTo
         AddressResult.Choose(listOf(SiteFeed("https://example.com/a", "a"), SiteFeed("https://example.com/b", "b")))
       repository.allFeeds() shouldBeEqualTo emptyList()
+    }
+
+  // a parser that gives up quickly, and a feed that its XML parser takes seconds to read
+  private val quickParser = spyk(RssFeedParser(Dispatchers.Default, 100.milliseconds))
+  private val quick = quick(now)
+  private val deep = channel("<a>".repeat(70_000) + "</a>".repeat(70_000))
+
+  private fun quick(at: Instant) =
+    FeedRepository(feedDatabase.feedDao(), articles, fetcher, quickParser, Clock.fixed(at, ZoneOffset.UTC), Dispatchers.Unconfined)
+
+  @Test
+  fun `a feed too slow to read waits a day, whatever it serves next`() =
+    runTest {
+      quick.import(listOf(Feed(url = "https://a.com/f", title = "A")))
+      val id = quick.allFeeds().single().id
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(deep)
+      quick.refresh() shouldBeEqualTo false
+      // something new, the way a hostile feed could change at every fetch
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(deep + " ")
+      quick(now.plus(Duration.ofHours(23))).refresh() shouldBeEqualTo false
+      articles.state(id)?.error shouldBeEqualTo FetchError.TOO_SLOW
+      coVerify(exactly = 1) { fetcher.fetch(any(), any(), any()) }
+      coVerify(exactly = 1) { quickParser.parse(any(), any(), any()) }
+
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss("2026-12-19T10:00:00Z"))
+      // the usual time limit, since a test parser this quick can time out on a small feed under load
+      repository(now.plus(Duration.ofDays(1))).refresh() shouldBeEqualTo true
+      articles.state(id)?.let { it.error to it.slowAt } shouldBeEqualTo (null to null)
+    }
+
+  @Test
+  fun `a time in the future doesn't keep a slow feed waiting`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/f", title = "A")))
+      val id = repository.allFeeds().single().id
+      // as if the phone's clock was set back after the feed took too long
+      articles.saveState(FetchState(id, error = FetchError.TOO_SLOW, slowAt = now.plus(Duration.ofDays(30)).toEpochMilli()))
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss("2026-12-19T10:00:00Z"))
+      repository.refresh() shouldBeEqualTo true
+    }
+
+  @Test
+  fun `a feed too slow to read is not added`() =
+    runTest {
+      coEvery { fetcher.fetch(any()) } returns success(deep)
+      quick.add("example.com/feed", null) shouldBeEqualTo AddressResult.Failed(FetchError.TOO_SLOW)
+      quick.allFeeds() shouldBeEqualTo emptyList()
     }
 
   @Test

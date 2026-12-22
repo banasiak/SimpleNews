@@ -1,20 +1,46 @@
 package com.banasiak.android.simplenews.feed
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.amshove.kluent.shouldBeEqualTo
+import org.amshove.kluent.shouldBeInstanceOf
+import org.amshove.kluent.shouldBeLessThan
 import org.amshove.kluent.shouldNotBeNull
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.measureTime
 
 class RssFeedParserTests {
-  private val parser = RssFeedParser()
+  private val parser = RssFeedParser(Dispatchers.Default)
   private val since = Instant.parse("2026-12-18T00:00:00Z")
 
-  private suspend fun parse(xml: String) = parser.parse(xml, "https://example.com/feed", since)
+  private suspend fun parse(xml: String) = (parser.parse(xml, "https://example.com/feed", since) as? ParseResult.Parsed)?.feed
 
   private fun rss(items: String, channel: String = "") =
     """<?xml version="1.0" encoding="ISO-8859-1"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel>
       <title>Example</title><link>http://example.com/</link>$channel$items</channel></rss>"""
+
+  // the XML parser's time grows with the square of the depth, and this takes it several seconds
+  private val deep = rss("<a>".repeat(100_000) + "</a>".repeat(100_000))
+
+  @Test
+  fun `a feed that takes too long to read is given up on`() =
+    runTest {
+      val quick = RssFeedParser(Dispatchers.Default, 500.milliseconds)
+      measureTime { quick.parse(deep, "https://example.com/feed", since) shouldBeEqualTo ParseResult.TooSlow }
+        .inWholeMilliseconds shouldBeLessThan 2000
+    }
+
+  @Test
+  fun `feeds given up on don't hold up the next one`() =
+    runTest {
+      val quick = RssFeedParser(Dispatchers.Default, 500.milliseconds)
+      // as many as can be read at once, and both still running
+      repeat(2) { quick.parse(deep, "https://example.com/feed", since) shouldBeEqualTo ParseResult.TooSlow }
+      measureTime { quick.parse(rss(""), "https://example.com/feed", since) shouldBeInstanceOf ParseResult.Parsed::class }
+        .inWholeMilliseconds shouldBeLessThan 2000
+    }
 
   @Test
   fun `reads an RSS article`() =

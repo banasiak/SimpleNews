@@ -88,6 +88,24 @@ class the ViewModels and the worker use to reach feeds and articles.
   them lost links.
   The logo search saves the check as a failure before it fetches, so a page that ends the app is
   tried again after a day, not at every refresh.
+- **A feed gets 10 seconds to be read** (`RssFeedParser`). Past that it's marked "took too long to
+  read" (`FetchError.TOO_SLOW`), and the time is saved in `FetchState.slowAt`. The feed isn't
+  fetched again for a day, whatever it serves. The XML parser's time grows with the square of the
+  depth, and RSS-Parser runs slow regular expressions over the feed's text, so a hostile feed could
+  otherwise keep every refresh busy for as long as Android allowed. RSS-Parser can't be stopped
+  partway, so a parse past its limit is left running on its own coroutine scope until it ends, and
+  nothing in the app can stop it sooner. Its permit is released at the limit, so the other feeds go
+  on. That's why the wait doesn't depend on what the feed serves: an earlier version skipped the
+  feed only while it served the same text, and a feed that changed at every fetch left another
+  parse running each time, until the app ran out of memory at the 16th pull to refresh. A time in
+  the future doesn't count, so setting the clock back can't make the wait last longer. On a Pixel
+  9a, the slowest of 45 real feeds took 269 ms, CISA's 3 MB feed. The time is measured on the
+  parser's dispatcher, because a test's virtual clock would end the wait at once. The wait is 100
+  slices of a tenth of a second, because Android freezes an app soon after the user leaves it, and
+  no clock stops for that. One long timeout expired during a freeze, and a feed that reads in 3.2
+  seconds was marked too slow after 13 seconds frozen. A slice that expires during a freeze ends
+  when the app wakes, so a freeze costs one slice at most. CPU time would leave the freeze out
+  exactly, but RSS-Parser picks its own threads, and the process's total includes the other parses.
 - **The HTTP client takes extra interceptors from an `@ExtraInterceptors` set,** which is empty in
   the app. Only the store's screenshot copy adds one, `DemoDates` in `store/screenshot-copy/src`,
   which moves the blog's newest posts onto yesterday and today. That code isn't compiled by the

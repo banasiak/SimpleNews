@@ -122,9 +122,11 @@
   <string name="add_error_server">The website returned an error. Try again later.</string>
   <string name="add_error_too_large">That page is too large to be a feed.</string>
   <string name="add_error_not_a_feed">Couldn\'t find a feed there.</string>
+  <string name="add_error_too_slow">That feed took too long to read.</string>
   <string name="feed_error_offline">Couldn\'t connect at the last update</string>
   <string name="feed_error_not_found">This feed no longer exists at its address</string>
   <string name="feed_error_server">The website returned an error at the last update</string>
   <string name="feed_error_too_large">This feed is too large to load</string>
   <string name="feed_error_not_a_feed">The address no longer returns a feed</string>
+  <string name="feed_error_too_slow">This feed took too long to read</string>
 </resources>

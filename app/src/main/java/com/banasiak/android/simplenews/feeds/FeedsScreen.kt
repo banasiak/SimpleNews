@@ -628,6 +628,7 @@ private fun FetchError.message(): Int =
     FetchError.SERVER -> R.string.feed_error_server
     FetchError.TOO_LARGE -> R.string.feed_error_too_large
     FetchError.NOT_A_FEED -> R.string.feed_error_not_a_feed
+    FetchError.TOO_SLOW -> R.string.feed_error_too_slow
   }
 
 // worded for adding now, where a feed's own error is about its last update
@@ -647,6 +648,7 @@ private fun AddressError.message(): Int =
         FetchError.SERVER -> R.string.add_error_server
         FetchError.TOO_LARGE -> R.string.add_error_too_large
         FetchError.NOT_A_FEED -> R.string.add_error_not_a_feed
+        FetchError.TOO_SLOW -> R.string.add_error_too_slow
       }
     }
   }
