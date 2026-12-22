@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.amshove.kluent.shouldBeEqualTo
+import org.amshove.kluent.shouldBeInstanceOf
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -177,6 +178,20 @@ class FeedRepositoryTests {
       coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss().replace("</channel>", "$items</channel>"))
       repository.refresh()
       articles.byFeed(repository.allFeeds().single().id).size shouldBeEqualTo ArticleDao.MAX_PER_FEED
+    }
+
+  @Test
+  fun `a website page that ends the app isn't fetched again at the next refresh`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/f", title = "A", siteUrl = "https://a.com/")))
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss())
+      repository.refresh()
+      // stands in for a page that runs the app out of memory while it's parsed
+      coEvery { fetcher.fetch("https://a.com/") } throws OutOfMemoryError()
+      runCatching { repository.refreshLogos() }.exceptionOrNull() shouldBeInstanceOf OutOfMemoryError::class
+      // caught too, so a fetch that wrongly happens again fails this test by name
+      runCatching { repository.refreshLogos() }
+      coVerify(exactly = 1) { fetcher.fetch("https://a.com/") }
     }
 
   @Test

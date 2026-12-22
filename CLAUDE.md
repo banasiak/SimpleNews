@@ -65,6 +65,29 @@ class the ViewModels and the worker use to reach feeds and articles.
   image limit also refuses a compressed image whose declared size is already over 5 MB. An image
   with no declared size can still cost up to 5 MB each time it's shown, because Coil doesn't
   remember failures.
+- **A website page is read only to the end of its `<head>`** (`headLinks` in `feed/SitePage.kt`),
+  both for its logo and for its feeds when a site is added. It streams the page with jsoup's
+  `StreamParser`, and stops where the head ends, after the first million characters, or after 500
+  links. Parsing a whole page can take jsoup hundreds of times the page's size in memory for nested
+  tags. On a Pixel 9a, where an app gets 256 MB, a 7 MB page of them crashed the app, and so did
+  sharing a link to one. Standard feed and icon links belong in the head. On 72 real pages, the
+  head gave the same feeds and logo as the whole page on all but CNX Software. It puts a `<div>` in
+  its head, which ends the head under HTML's rules, so the owner accepted that it can only be added
+  by its feed's own address, and gets its favicon.
+  YouTube puts a channel's feed link in the body, so its pages are parsed whole
+  (`WHOLE_PAGE_HOSTS`). Only a site's own markup is trusted that way, and the host is matched
+  exactly, after redirects. Nested tags are what make a body dangerous: jsoup keeps every open one
+  until the page ends, so streaming a body wouldn't help.
+  Once an element is read, its parent is cleared, and the nodes after the element are put back.
+  Without that, a megabyte of nested tags in a `<template>` kept 158 MB on the JVM. Removing only
+  the element left the text and comments beside it, which the stream never hands over, and jsoup
+  then renumbered a longer list at every removal: a megabyte of `<meta> ` took 19.5 seconds.
+  Removing the leftovers one by one renumbered the rest each time too, and a run of 140,000
+  comments took 13.6 seconds. The nodes after the element have to go back, because the parser
+  reads ahead, and those elements haven't come out of the stream yet. Clearing the parent without
+  them lost links.
+  The logo search saves the check as a failure before it fetches, so a page that ends the app is
+  tried again after a day, not at every refresh.
 - **The HTTP client takes extra interceptors from an `@ExtraInterceptors` set,** which is empty in
   the app. Only the store's screenshot copy adds one, `DemoDates` in `store/screenshot-copy/src`,
   which moves the blog's newest posts onto yesterday and today. That code isn't compiled by the

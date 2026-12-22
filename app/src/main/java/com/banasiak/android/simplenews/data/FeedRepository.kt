@@ -8,7 +8,8 @@ import com.banasiak.android.simplenews.feed.FeedParser
 import com.banasiak.android.simplenews.feed.FetchResult
 import com.banasiak.android.simplenews.feed.ParsedFeed
 import com.banasiak.android.simplenews.feed.SiteFeed
-import com.banasiak.android.simplenews.feed.parseSitePage
+import com.banasiak.android.simplenews.feed.siteFeeds
+import com.banasiak.android.simplenews.feed.siteLogo
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -180,13 +181,16 @@ class FeedRepository @Inject constructor(
       val state = articleDao.state(feed.id) ?: return@mapConcurrently
       val age = state.logoCheckedAt?.let { Duration.between(Instant.ofEpochMilli(it), now) }
       if (state.error != null || (age != null && age < LOGO_LIFETIME)) return@mapConcurrently
-      val page = feed.siteUrl?.let { fetcher.fetch(it) as? FetchResult.Success }?.let { parseSitePage(it.text, it.url) }
+      val retryAt = now.minus(LOGO_LIFETIME).plus(LOGO_RETRY)
+      // saved as a failure first, so a page that ends the app is tried again after LOGO_RETRY, not at every refresh
+      if (feed.siteUrl != null) ifCurrent(feed) { articleDao.saveState(latestState(feed).copy(logoCheckedAt = retryAt.toEpochMilli())) }
+      val page = feed.siteUrl?.let { fetcher.fetch(it) as? FetchResult.Success }?.let { siteLogo(it.text, it.url) }
       val failed = page == null && feed.siteUrl != null
       ifCurrent(feed) {
         // read again, because a refresh may have saved the state during the fetch
         val latest = latestState(feed)
         val logo = if (page == null) latest.logoUrl ?: latest.feedImageUrl else page.logoUrl ?: latest.feedImageUrl ?: page.faviconUrl
-        val checkedAt = if (failed) now.minus(LOGO_LIFETIME).plus(LOGO_RETRY) else now
+        val checkedAt = if (failed) retryAt else now
         articleDao.saveState(latest.copy(logoUrl = logo, logoCheckedAt = checkedAt.toEpochMilli()))
       }
     }
@@ -250,7 +254,7 @@ class FeedRepository @Inject constructor(
     val first = fetcher.fetch(url).successOr { return it }
     parser.parse(first.text, first.url, since)?.let { return save(Found(url, first, it), since) }
 
-    val feeds = parseSitePage(first.text, first.url).feeds
+    val feeds = siteFeeds(first.text, first.url)
     if (feeds.size > 1) return AddressResult.Choose(feeds)
     val linked = feeds.firstOrNull()?.url ?: return AddressResult.Failed(FetchError.NOT_A_FEED)
     val result = fetcher.fetch(linked).successOr { return it }
