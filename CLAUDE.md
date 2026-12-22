@@ -214,11 +214,36 @@ Found by running the parser over a real list of feeds. Each has a unit test:
   export is valid. Check exports with a strict XML parser.
 - kxml2 is a test dependency only. It supplies the `XmlPullParser` that Android has built in.
 
-## Security audit, still to do
+## Security audit
 
-The owner has asked for one later. Start with these:
+An audit of version 2 found eight issues, SR-1 to SR-8. Version 3 fixes SR-1 to SR-6, each in a
+commit of its own whose message gives the details. A first round of fixes refused complex XML
+before parsing, and read website pages with a link scanner of its own. Checks of that round found
+SR-9 to CR-19, mostly ways past those checks, so the owner had them replaced with a time limit on
+each feed, and website pages read only to the end of their head, except on YouTube. Later rounds
+found two crashes that version 2 has too, each fixed in a commit of its own: one article jsoup
+can't read stopped every refresh (SR-26), and an unexpected error inside OkHttp ended the app, from
+a picture at every launch (SR-28). Still open:
 
-- RSS-Parser runs slow regular expressions over text from the feed, so a hostile feed can keep the
-  CPU busy and block every later refresh. A check in front of the library can be dodged, because the
-  library decodes the text first. The owner has decided to fix this upstream rather than replace the
+- RSS-Parser runs slow regular expressions over text from the feed. The time limit stops a refresh
+  from waiting on them, but the parse it gives up on keeps a processor busy until it ends, once a
+  day for each hostile feed. A check in front of the library can be dodged, because the library
+  decodes the text first. The owner has decided to fix this upstream rather than replace the
   library. If that stalls, the fallback is a parser of our own on jsoup.
+- SR-13: several hostile feeds at once can still run the app out of memory, because up to six
+  downloads of up to 10 MB wait in memory for their turn to parse. On the JVM with a 256 MB heap,
+  six 10 MB floods failed and three passed. It needs one person to control several of the user's
+  feeds. Holding a parse slot from download through parse would fix it, but would cut a refresh to
+  two feeds at a time, so the owner left it. A parse past its time limit also gives up its slot
+  while it still holds its memory.
+- SR-27: another app on the phone can still run the app out of memory, by sharing a link to a slow
+  feed over and over. The one-day wait covers only subscribed feeds, so each share leaves another
+  parse running past its time limit, and the 15th share ran the app out of memory on a Pixel 9a.
+  It needs a hostile app on the phone, so the owner left it. Refusing a lookup while two such
+  parses are still running would fix it.
+- SR-7: the only known advisories were in build tools, and none ships in the app. Check again at
+  the next plugin bump.
+- SR-8: the repository has no `SECURITY.md`, and GitHub's private vulnerability reporting is off.
+  Turning that on is the owner's setting.
+- Not checked: a slow feed on battery, whether background updates alone could store enough articles
+  to keep the app from opening, and images with huge dimensions.
