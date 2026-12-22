@@ -326,7 +326,7 @@ private fun ArticleList(
 @Composable
 private fun rememberRestoredPosition(days: List<DaySection>, listState: LazyListState, cards: Map<ArticleId, ArticleCard>): Boolean {
   var anchor by rememberSaveable { mutableStateOf<ListAnchor?>(null) }
-  // read without observing it, or each new anchor while scrolling would rebuild the list
+  // read without observing it, so the first anchor saved while scrolling doesn't rebuild the list
   var restoring by remember { mutableStateOf(Snapshot.withoutReadObservation { anchor } != null) }
   val latestCards by rememberUpdatedState(cards)
   LaunchedEffect(restoring) {
