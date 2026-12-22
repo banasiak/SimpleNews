@@ -24,6 +24,9 @@ class SettingsViewModel @Inject constructor(
   buildInfo: BuildInfo,
   private val apps: InstalledApps
 ) : ViewModel() {
+  // read by missingApps, so it comes before the state
+  private var dismissed = emptySet<String>()
+
   private var state =
     SettingsState(otherApps = missingApps(), versionCode = buildInfo.versionCode, debug = buildInfo.debug)
     private set(value) {
@@ -40,14 +43,21 @@ class SettingsViewModel @Inject constructor(
 
   init {
     viewModelScope.launch {
-      combine(settings.updates, settings.markReadOnScroll, repository.feeds, repository.fetchStates) {
-        updates,
-        markReadOnScroll,
-        feeds,
-        states
-        ->
+      combine(
+        settings.updates,
+        settings.markReadOnScroll,
+        settings.dismissedApps,
+        repository.feeds,
+        repository.fetchStates
+      ) { updates, markReadOnScroll, dismissedApps, feeds, states ->
+        // added to, never replaced: a dismissal holds even before, or without, its save landing.
+        // The installed apps are looked up again only when the set grows, not on every emission
+        val all = dismissed + dismissedApps
+        val otherApps = if (all == dismissed) state.otherApps else missingApps(all)
+        dismissed = all
         state.copy(
           loading = false,
+          otherApps = otherApps,
           interval = updates.interval,
           wifiOnly = updates.wifiOnly,
           markReadOnScroll = markReadOnScroll,
@@ -74,6 +84,15 @@ class SettingsViewModel @Inject constructor(
       is SettingsAction.TapOtherApp -> {
         _effectFlow.tryEmit(SettingsEffect.OpenLink(action.app.listing))
       }
+      SettingsAction.DismissOtherApps -> {
+        // a second tap while the card fades out
+        if (state.otherApps.isEmpty()) return
+        // every app, installed or not, so uninstalling one later doesn't bring the section back
+        val all = OtherApp.entries.map { it.packageName }.toSet()
+        dismissed = dismissed + all
+        state = state.copy(otherApps = emptyList())
+        viewModelScope.launch { settings.dismissApps(all) }
+      }
       SettingsAction.TapApp -> {
         _effectFlow.tryEmit(SettingsEffect.OpenLink(playListing(PLAY_PACKAGE)))
       }
@@ -95,7 +114,8 @@ class SettingsViewModel @Inject constructor(
     }
   }
 
-  private fun missingApps(): List<OtherApp> = OtherApp.entries.filterNot { apps.has(it.packageName) }
+  private fun missingApps(dismissed: Set<String> = this.dismissed): List<OtherApp> =
+    OtherApp.entries.filterNot { it.packageName in dismissed || apps.has(it.packageName) }
 }
 
 // the released app's ID, which a debug build's own ID adds a suffix to

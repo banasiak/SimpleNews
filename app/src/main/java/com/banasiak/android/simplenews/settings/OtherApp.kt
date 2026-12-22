@@ -5,8 +5,11 @@ import androidx.annotation.StringRes
 import com.banasiak.android.simplenews.R
 
 /**
- * The owner's other apps, which settings offers until each one is installed. Each package also has
- * to be named in the manifest's `<queries>`, or settings can't see that it's installed.
+ * The owner's other apps, which settings offers until each one is installed or the user hides it.
+ * Hiding saves every package named here, installed or not, so an app added here later is still
+ * offered.
+ * Each package also has to be named in the manifest's `<queries>`, or settings can't see that it's
+ * installed.
  */
 enum class OtherApp(
   val packageName: String,

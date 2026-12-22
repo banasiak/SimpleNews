@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -45,6 +46,9 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
   /** True if an article is marked as read when it scrolls off the top of the list. */
   val markReadOnScroll: Flow<Boolean> = flag(MARK_READ_ON_SCROLL)
 
+  /** The package names of the owner's other apps that the user hid from settings. */
+  val dismissedApps: Flow<Set<String>> = read(DISMISSED_APPS, emptySet())
+
   suspend fun setInterval(interval: UpdateInterval) {
     save { it[INTERVAL] = interval.name }
   }
@@ -61,15 +65,22 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
     save { it[MARK_READ_ON_SCROLL] = markReadOnScroll }
   }
 
+  /** Adds [packageNames] to [dismissedApps]. */
+  suspend fun dismissApps(packageNames: Set<String>) {
+    save { it[DISMISSED_APPS] = it[DISMISSED_APPS].orEmpty() + packageNames }
+  }
+
   // off until it can be read, because the list can't wait for the setting
-  private fun flag(key: Preferences.Key<Boolean>): Flow<Boolean> =
+  private fun flag(key: Preferences.Key<Boolean>): Flow<Boolean> = read(key, false)
+
+  private fun <T> read(key: Preferences.Key<T>, default: T): Flow<T> =
     store.data
       .retryWhen { e, _ ->
         if (e !is IOException) return@retryWhen false
         emit(emptyPreferences())
         delay(RETRY)
         true
-      }.map { it[key] ?: false }
+      }.map { it[key] ?: default }
       .distinctUntilChanged()
 
   private suspend fun save(change: (MutablePreferences) -> Unit) {
@@ -86,5 +97,6 @@ class SettingsStore @Inject constructor(private val store: DataStore<Preferences
     val WIFI_ONLY = booleanPreferencesKey("wifi_only")
     val HIDE_READ = booleanPreferencesKey("hide_read")
     val MARK_READ_ON_SCROLL = booleanPreferencesKey("mark_read_on_scroll")
+    val DISMISSED_APPS = stringSetPreferencesKey("dismissed_apps")
   }
 }

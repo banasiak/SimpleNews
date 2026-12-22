@@ -31,6 +31,7 @@ class SettingsViewModelTests {
     mockk<SettingsStore>(relaxed = true) {
       every { updates } returns MutableStateFlow(UpdateSettings(UpdateInterval.HOURS_4, true))
       every { markReadOnScroll } returns MutableStateFlow(true)
+      every { dismissedApps } returns MutableStateFlow(emptySet())
     }
 
   @Test
@@ -114,5 +115,63 @@ class SettingsViewModelTests {
       vm.postAction(SettingsAction.Resume)
       vm.stateFlow.value.otherApps shouldBeEqualTo emptyList()
       vm.stateFlow.value.feedCount shouldBeEqualTo 2
+    }
+
+  @Test
+  fun `hides the section, and saves every app, installed or not`() =
+    runTest {
+      val installed = mutableSetOf("com.banasiak.coinflip")
+      val vm = SettingsViewModel(repository, settings, buildInfo) { it in installed }
+      vm.postAction(SettingsAction.DismissOtherApps)
+      vm.stateFlow.value.otherApps shouldBeEqualTo emptyList()
+      // so uninstalling Coin Flip later doesn't bring the section back
+      coVerify(exactly = 1) { settings.dismissApps(setOf("com.banasiak.android.simpleshare", "com.banasiak.coinflip")) }
+      installed.clear()
+      vm.postAction(SettingsAction.Resume)
+      vm.stateFlow.value.otherApps shouldBeEqualTo emptyList()
+      // a second tap while the card fades out saves nothing
+      vm.postAction(SettingsAction.DismissOtherApps)
+      coVerify(exactly = 1) { settings.dismissApps(any()) }
+    }
+
+  @Test
+  fun `the section stays hidden if other settings change before the save lands, or the save fails`() =
+    runTest {
+      val states = MutableStateFlow(emptyMap<Long, FetchState>())
+      every { repository.fetchStates } returns states
+      // the mock's dismissApps never updates dismissedApps, like a save that failed
+      val vm = SettingsViewModel(repository, settings, buildInfo) { false }
+      vm.postAction(SettingsAction.DismissOtherApps)
+      states.value = mapOf(1L to FetchState(1, error = FetchError.NOT_FOUND))
+      vm.stateFlow.value.brokenCount shouldBeEqualTo 1
+      vm.stateFlow.value.otherApps shouldBeEqualTo emptyList()
+    }
+
+  @Test
+  fun `a settings update doesn't look up the installed apps again`() =
+    runTest {
+      val states = MutableStateFlow(emptyMap<Long, FetchState>())
+      every { repository.fetchStates } returns states
+      var lookups = 0
+      val vm = SettingsViewModel(repository, settings, buildInfo) { lookups++ == Int.MIN_VALUE }
+      val before = lookups
+      // a refresh writes many fetch states while the section is showing
+      states.value = mapOf(1L to FetchState(1, error = FetchError.NOT_FOUND))
+      vm.stateFlow.value.brokenCount shouldBeEqualTo 1
+      vm.stateFlow.value.otherApps shouldBeEqualTo OtherApp.entries
+      lookups shouldBeEqualTo before
+    }
+
+  @Test
+  fun `keeps dismissed apps hidden, and still offers the others`() =
+    runTest {
+      val dismissed = MutableStateFlow(setOf("com.banasiak.android.simpleshare"))
+      every { settings.dismissedApps } returns dismissed
+      val vm = SettingsViewModel(repository, settings, buildInfo) { false }
+      vm.stateFlow.value.otherApps shouldBeEqualTo listOf(OtherApp.COIN_FLIP)
+      vm.postAction(SettingsAction.Resume)
+      vm.stateFlow.value.otherApps shouldBeEqualTo listOf(OtherApp.COIN_FLIP)
+      dismissed.value = setOf("com.banasiak.android.simpleshare", "com.banasiak.coinflip")
+      vm.stateFlow.value.otherApps shouldBeEqualTo emptyList()
     }
 }

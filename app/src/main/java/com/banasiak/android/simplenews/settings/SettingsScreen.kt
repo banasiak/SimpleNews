@@ -2,22 +2,31 @@ package com.banasiak.android.simplenews.settings
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -27,7 +36,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +69,7 @@ import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 
 private val MIN_LABEL_SIZE = 8.sp
+private const val FADE_MILLIS = 300
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onFeeds: () -> Unit) {
@@ -175,8 +189,34 @@ private fun UpdateSettingsRows(state: SettingsState, postAction: (SettingsAction
 
 @Composable
 private fun OtherAppRows(otherApps: List<OtherApp>, postAction: (SettingsAction) -> Unit) {
-  if (otherApps.isEmpty()) return
-  GroupTitle(stringResource(R.string.more_apps))
+  // the apps last shown, so the card keeps its rows while it fades away
+  var shown by remember { mutableStateOf(otherApps) }
+  SideEffect { if (otherApps.isNotEmpty()) shown = otherApps }
+  // the card fades out before the space closes, or the rows above slide over it while it fades
+  AnimatedVisibility(
+    visible = otherApps.isNotEmpty(),
+    exit = fadeOut(tween(FADE_MILLIS)) + shrinkVertically(tween(FADE_MILLIS, delayMillis = FADE_MILLIS))
+  ) {
+    Column { OtherAppSection(otherApps.ifEmpty { shown }, postAction) }
+  }
+}
+
+@Composable
+private fun OtherAppSection(otherApps: List<OtherApp>, postAction: (SettingsAction) -> Unit) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    GroupTitle(stringResource(R.string.more_apps), Modifier.weight(1f))
+    IconButton(
+      onClick = { postAction(SettingsAction.DismissOtherApps) },
+      modifier = Modifier.padding(top = Dimen.medium, end = Dimen.small)
+    ) {
+      Icon(
+        painterResource(R.drawable.ic_close),
+        contentDescription = stringResource(R.string.hide_more_apps),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(ButtonDefaults.IconSize)
+      )
+    }
+  }
   GroupCard {
     otherApps.forEach { app ->
       LinkRow(

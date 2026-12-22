@@ -40,6 +40,10 @@ class SettingsStoreTests {
       settings.markReadOnScroll.first() shouldBeEqualTo false
       settings.setMarkReadOnScroll(true)
       settings.markReadOnScroll.first() shouldBeEqualTo true
+      settings.dismissedApps.first() shouldBeEqualTo emptySet()
+      settings.dismissApps(setOf("a"))
+      settings.dismissApps(setOf("b"))
+      settings.dismissedApps.first() shouldBeEqualTo setOf("a", "b")
     }
 
   @Test
@@ -54,6 +58,8 @@ class SettingsStoreTests {
       withTimeoutOrNull(60.seconds) { settings.updates.first() } shouldBeEqualTo null
       settings.hideRead.first() shouldBeEqualTo false
       settings.markReadOnScroll.first() shouldBeEqualTo false
+      settings.dismissedApps.first() shouldBeEqualTo emptySet()
+      settings.dismissApps(setOf("a"))
       settings.setInterval(UpdateInterval.MANUAL)
     }
 

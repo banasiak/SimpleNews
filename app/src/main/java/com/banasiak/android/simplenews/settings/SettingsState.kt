@@ -23,6 +23,8 @@ sealed class SettingsAction {
 
   data class TapOtherApp(val app: OtherApp) : SettingsAction()
 
+  data object DismissOtherApps : SettingsAction()
+
   data object TapApp : SettingsAction()
 
   data object TapSourceCode : SettingsAction()
