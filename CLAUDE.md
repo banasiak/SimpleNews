@@ -95,6 +95,17 @@ class the ViewModels and the worker use to reach feeds and articles.
   nudge the list. An empty list ends the restore too, or the saved article would jump the list when
   articles next arrive. Marking articles read by scrolling waits until then, so the jump doesn't
   count as reading past what it skips.
+- **The list is held still during a refresh** (`heldDuring` in `main/ArticleWindow.kt`). A refresh
+  saves each feed as it arrives, and the database reports every save, so the list used to change
+  once per feed. In a test with a real database, three refreshes of 80 feeds changed the list 240
+  times without the hold and 3 times with it. Read marks still change during a hold, and deleted
+  articles still leave. The list catches up every 10 seconds if the refresh is slow. Fetching 82
+  real feeds from the development machine took 7 to 8 seconds, but one stuck feed can take a minute.
+  The hold is in the ViewModel, not the repository, so a refresh that Android stops partway keeps
+  what it saved.
+- **The "12 new" button counts unread articles dated after the newest one that has been on screen**
+  (`newArticleCount`). Only that date is saved, so the count still works after Android ends the app.
+  An article that arrives late, with a date older than that, isn't counted.
 - **The back button and the back gesture share one animation** (`closeScreen` in
   `ui/ScreenTransitions.kt`), because `NavDisplay` can switch between the two when the finger lifts.
 - **`RefreshScheduler` follows the settings from `App.onCreate`,** so nothing else schedules work.

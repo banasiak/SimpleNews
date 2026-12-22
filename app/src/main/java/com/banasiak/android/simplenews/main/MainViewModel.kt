@@ -64,7 +64,10 @@ class MainViewModel @Inject constructor(
 
   init {
     viewModelScope.launch {
-      val articles = windowStart.flatMapLatest { start -> repository.articlesSince(start).map { start to it } }
+      val articles =
+        windowStart
+          .flatMapLatest { start -> repository.articlesSince(start).map { ArticleWindow(start, it) } }
+          .heldDuring(repository.refreshing)
       combine(
         articles,
         repository.feeds,

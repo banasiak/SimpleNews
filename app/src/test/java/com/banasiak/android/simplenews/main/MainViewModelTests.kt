@@ -40,11 +40,12 @@ class MainViewModelTests {
         article(1, "before midnight", "2026-12-19T06:59:00Z")
       )
     )
+  private val refreshing = MutableStateFlow(false)
   private val repository =
     mockk<FeedRepository>(relaxed = true) {
       every { feeds } returns this@MainViewModelTests.feeds
       every { fetchStates } returns MutableStateFlow(mapOf(1L to FetchState(1, logoUrl = "https://a.com/i.png")))
-      every { refreshing } returns MutableStateFlow(false)
+      every { refreshing } returns this@MainViewModelTests.refreshing
       every { articlesSince(any()) } returns articles
       coEvery { setRead(any(), any()) } answers {
         val ids = firstArg<List<ArticleId>>()
@@ -330,6 +331,18 @@ class MainViewModelTests {
         vm.postAction(MainAction.TapImport)
         awaitItem() shouldBeEqualTo MainEffect.ToFeeds(FeedsStart.IMPORT)
       }
+    }
+
+  @Test
+  fun `a refresh keeps the list still, and an article opened meanwhile is marked read`() =
+    runTest {
+      val vm = viewModel()
+      refreshing.value = true
+      articles.value = listOf(article(1, "new", "2026-12-20T05:30:00Z")) + articles.value
+      vm.postAction(MainAction.OpenArticle(vm.card("late")))
+      vm.titles() shouldBeEqualTo listOf("late", "early", "before midnight")
+      vm.card("late").read shouldBeEqualTo true
+      vm.stateFlow.value.refreshing shouldBeEqualTo true
     }
 
   @Test

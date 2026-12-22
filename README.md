@@ -17,6 +17,8 @@ feeds you follow, and nothing older. It runs on Android 10 and later.
   on in settings. An article you marked unread yourself isn't marked again until you close the app.
 - Updates every feed when you pull to refresh, and in the background as often as you choose. Android
   treats the interval as a minimum, so an update can come later when the phone is idle.
+- Keeps the list still during an update, then shows the new articles together. When they arrive
+  above the part you're reading, a button says how many there are and takes you to the top.
 - Starts a new install with one feed, the developer's blog, which can be removed like any other.
 - Adds a feed from its own address or from a website that links to one. Sharing a link to the app
   from a browser does the same. When a website has several feeds, you choose one.

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -46,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -160,6 +162,9 @@ fun MainView(
   val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
   val listState = rememberLazyListState()
   val scope = rememberCoroutineScope()
+  // the date of the newest article that has been on screen
+  var newestSeen by rememberSaveable { mutableLongStateOf(0) }
+  val newCount = remember(state.days, newestSeen) { newArticleCount(state.days, newestSeen) }
   Scaffold(
     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     topBar = {
@@ -186,9 +191,13 @@ fun MainView(
     snackbarHost = { SnackbarHost(snackbars) },
     floatingActionButtonPosition = FabPosition.Center,
     floatingActionButton = {
+      val announcing = rememberAnnouncing(newCount, listState)
       // with the bar, which comes back on any scroll up, so it's out of the way while reading
-      val show by remember {
-        derivedStateOf { listState.firstVisibleItemIndex >= SCROLL_TO_TOP_AFTER && scrollBehavior.state.collapsedFraction == 0f }
+      val show by remember(newCount, announcing) {
+        derivedStateOf {
+          listState.firstVisibleItemIndex >= (if (newCount > 0) 1 else SCROLL_TO_TOP_AFTER) &&
+            (announcing || scrollBehavior.state.collapsedFraction == 0f)
+        }
       }
       AnimatedVisibility(
         show,
@@ -197,7 +206,7 @@ fun MainView(
         exit = slideOutVertically { it * 2 }
       ) {
         FloatingActionButton(
-          modifier = Modifier.size(SCROLL_TO_TOP_SIZE),
+          modifier = Modifier.height(SCROLL_TO_TOP_SIZE).widthIn(min = SCROLL_TO_TOP_SIZE),
           onClick = {
             scope.launch {
               scrollBehavior.state.heightOffset = 0f
@@ -205,7 +214,14 @@ fun MainView(
             }
           }
         ) {
-          Icon(painterResource(R.drawable.ic_arrow_upward), stringResource(R.string.scroll_to_top))
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(Dimen.small),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = if (newCount > 0) Dimen.medium else Dimen.none)
+          ) {
+            Icon(painterResource(R.drawable.ic_arrow_upward), stringResource(R.string.scroll_to_top))
+            if (newCount > 0) Text(pluralStringResource(R.plurals.new_articles, newCount, newCount))
+          }
         }
       }
     }
@@ -224,12 +240,27 @@ fun MainView(
             onRefresh = { postAction(MainAction.Refresh) },
             modifier = Modifier.fillMaxSize()
           ) {
-            ArticleList(state, listState, padding.calculateBottomPadding(), postAction)
+            ArticleList(state, listState, padding.calculateBottomPadding(), { newestSeen = maxOf(newestSeen, it) }, postAction)
           }
         }
       }
     }
   }
+}
+
+/** Returns true from the time new articles arrive above the screen until the user next scrolls down. */
+@Composable
+private fun rememberAnnouncing(newCount: Int, listState: LazyListState): Boolean {
+  var announcing by remember { mutableStateOf(false) }
+  LaunchedEffect(newCount) {
+    announcing = newCount > 0
+    if (!announcing) return@LaunchedEffect
+    // articles can arrive during a scroll, which mustn't hide the button before it's seen
+    snapshotFlow { listState.isScrollInProgress }.first { !it }
+    snapshotFlow { listState.isScrollInProgress && listState.lastScrolledForward }.first { it }
+    announcing = false
+  }
+  return announcing
 }
 
 @Composable
@@ -261,6 +292,7 @@ private fun ArticleList(
   state: MainState,
   listState: LazyListState,
   bottomPadding: Dp,
+  onSeen: (Long) -> Unit,
   postAction: (MainAction) -> Unit
 ) {
   val context = LocalContext.current
@@ -275,6 +307,7 @@ private fun ArticleList(
   val restoring = rememberRestoredPosition(state.days, listState, cards)
   // a restore jumps the list, which mustn't count as reading past what it skips
   if (state.markReadOnScroll && !restoring) MarkReadOnScroll(listState, postAction)
+  if (!restoring) TrackNewestSeen(listState, cards, onSeen)
   var shownFolder by remember { mutableStateOf(state.folder) }
   LaunchedEffect(state.folder) {
     if (shownFolder != state.folder) {
@@ -364,6 +397,18 @@ private fun MarkReadOnScroll(listState: LazyListState, postAction: (MainAction) 
         val passed = tracker.next(visible, scrolling)
         if (passed.isNotEmpty()) postAction(MainAction.ScrolledPast(passed))
       }
+  }
+}
+
+@Composable
+private fun TrackNewestSeen(listState: LazyListState, cards: Map<ArticleId, ArticleCard>, onSeen: (Long) -> Unit) {
+  val latestCards by rememberUpdatedState(cards)
+  val currentOnSeen by rememberUpdatedState(onSeen)
+  LaunchedEffect(listState) {
+    // the visible items are in order, so the first article is the newest
+    snapshotFlow {
+      listState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { latestCards[it.key]?.publishedAt }
+    }.collect { date -> date?.let(currentOnSeen) }
   }
 }
 
