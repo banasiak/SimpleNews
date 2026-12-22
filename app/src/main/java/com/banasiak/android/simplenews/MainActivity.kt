@@ -60,7 +60,8 @@ private fun SimpleNewsApp() {
   }
 
   fun open(route: NavKey) {
-    if (backStack.lastOrNull() != route) backStack.add(route)
+    // by screen, since a route can carry arguments: tapping Add and then Import must not stack two Feeds screens
+    if (backStack.lastOrNull()?.let { it::class } != route::class) backStack.add(route)
   }
   NavDisplay(
     backStack = backStack,
