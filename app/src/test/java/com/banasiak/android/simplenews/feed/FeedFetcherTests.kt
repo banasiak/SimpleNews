@@ -68,6 +68,19 @@ class FeedFetcherTests {
     }
 
   @Test
+  fun `a validator that can't be sent back isn't kept, and an old one is skipped`() =
+    runTest {
+      server.enqueue(MockResponse.Builder().body("hello").addHeaderLenient("ETag", "\"café\"").build())
+      server.enqueue(MockResponse.Builder().body("again").build())
+
+      fetcher.fetch(url()) shouldBeEqualTo FetchResult.Success("hello", url(), null, null)
+      // a version that saved it would fail every later fetch without sending a request
+      fetcher.fetch(url(), "\"café\"", null) shouldBeEqualTo FetchResult.Success("again", url(), null, null)
+      server.takeRequest()
+      server.takeRequest().headers["If-None-Match"] shouldBeEqualTo null
+    }
+
+  @Test
   fun `names the app's version code and package in the User-Agent`() =
     runTest {
       server.enqueue(MockResponse.Builder().body("hello").build())

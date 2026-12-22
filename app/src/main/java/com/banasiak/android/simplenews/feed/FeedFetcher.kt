@@ -44,8 +44,9 @@ class FeedFetcher @Inject constructor(
           .Builder()
           .url(url)
           .apply {
-            etag?.let { header("If-None-Match", it) }
-            lastModified?.let { header("If-Modified-Since", it) }
+            // one saved before values were checked would fail every fetch of the feed
+            etag?.takeIf { it.sendable() }?.let { header("If-None-Match", it) }
+            lastModified?.takeIf { it.sendable() }?.let { header("If-Modified-Since", it) }
           }.build()
       } catch (e: IllegalArgumentException) {
         Timber.d(e, "Not a web address")
@@ -80,8 +81,8 @@ class FeedFetcher @Inject constructor(
         FetchResult.Success(
           text = decode(body.bytes(), body.contentType()?.charset()),
           url = request.url.toString(),
-          etag = header("ETag"),
-          lastModified = header("Last-Modified")
+          etag = header("ETag")?.takeIf { it.sendable() },
+          lastModified = header("Last-Modified")?.takeIf { it.sendable() }
         )
       }
     }
@@ -90,6 +91,9 @@ class FeedFetcher @Inject constructor(
     const val MAX_BYTES = 10L * 1024 * 1024
   }
 }
+
+// OkHttp refuses to send a header value with any other character, such as the é in ETag: "café"
+private fun String.sendable(): Boolean = all { it == '\t' || it in ' '..'~' }
 
 private val XML_ENCODING = Regex("^\\s*<\\?xml[^>]*encoding=[\"']([A-Za-z0-9._-]+)[\"']")
 
