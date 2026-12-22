@@ -196,6 +196,10 @@ class FeedsViewModel @Inject constructor(
         _effectFlow.tryEmit(FeedsEffect.ShowImportFailed)
         return@launch
       }
+      if (feeds.size > MAX_IMPORT) {
+        _effectFlow.tryEmit(FeedsEffect.ShowImportTooLarge(MAX_IMPORT))
+        return@launch
+      }
       val count = repository.import(feeds)
       _effectFlow.tryEmit(FeedsEffect.ShowImported(count))
       if (count > 0) {
@@ -217,3 +221,6 @@ class FeedsViewModel @Inject constructor(
     }
   }
 }
+
+// far more than anyone follows. Every feed an import adds is fetched right away
+private const val MAX_IMPORT = 5000

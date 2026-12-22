@@ -103,6 +103,7 @@
   <string name="added">Added %s</string>
   <string name="removed">Removed %s</string>
   <string name="import_failed">Couldn\'t read that file. Choose an OPML file.</string>
+  <string name="import_too_large">That file has too many feeds. The most it can have is %1$s.</string>
   <string name="export_failed">Couldn\'t save the file.</string>
   <string name="nothing_imported">No new feeds in that file</string>
   <plurals name="imported">

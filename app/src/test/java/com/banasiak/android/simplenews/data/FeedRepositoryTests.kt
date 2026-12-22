@@ -433,6 +433,14 @@ class FeedRepositoryTests {
     }
 
   @Test
+  fun `an import keeps thousands of folders apart`() =
+    runTest {
+      val feeds = (1..5000).map { Feed(url = "https://a.com/$it", title = "$it", folder = "Folder $it") }
+      repository.import(feeds) shouldBeEqualTo 5000
+      repository.allFeeds().mapNotNull { it.folder }.toSet().size shouldBeEqualTo 5000
+    }
+
+  @Test
   fun `an imported folder prefers the exact name`() =
     runTest {
       feedDatabase.feedDao().insert(listOf("News", "news").map { Feed(url = "https://$it.com/", title = it, folder = it) })

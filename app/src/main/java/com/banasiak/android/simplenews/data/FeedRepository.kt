@@ -273,16 +273,17 @@ class FeedRepository @Inject constructor(
    * Subscribes to [feeds] without fetching them, using an existing folder whose name differs only in
    * case. Returns how many were new.
    */
-  suspend fun import(feeds: List<Feed>): Int {
-    val folders = feedDao.all().mapNotNullTo(mutableSetOf()) { it.folder }
-    val matched =
-      feeds.map { feed ->
-        val folder = matchFolder(feed.folder, folders)
-        folder?.let { folders += it }
-        feed.copy(folder = folder)
-      }
-    return feedDao.insert(matched).count { it != -1L }
-  }
+  suspend fun import(feeds: List<Feed>): Int =
+    withContext(dispatcher) {
+      val folders = feedDao.all().mapNotNullTo(mutableSetOf()) { it.folder }
+      val matched =
+        feeds.map { feed ->
+          val folder = matchFolder(feed.folder, folders)
+          folder?.let { folders += it }
+          feed.copy(folder = folder)
+        }
+      feedDao.insert(matched).count { it != -1L }
+    }
 
   suspend fun allFeeds(): List<Feed> = feedDao.all()
 

@@ -116,6 +116,8 @@ sealed class FeedsEffect {
 
   data object ShowImportFailed : FeedsEffect()
 
+  data class ShowImportTooLarge(val max: Int) : FeedsEffect()
+
   data class ShowExported(val count: Int) : FeedsEffect()
 
   data object ShowExportFailed : FeedsEffect()

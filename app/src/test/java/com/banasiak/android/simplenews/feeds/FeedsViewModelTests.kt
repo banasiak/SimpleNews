@@ -255,6 +255,19 @@ class FeedsViewModelTests {
     }
 
   @Test
+  fun `an import with too many feeds adds none`() =
+    runTest {
+      val outlines = (0..5000).joinToString("") { """<outline text="$it" xmlUrl="https://a.com/$it"/>""" }
+      documents.files["in"] = "<opml><body>$outlines</body></opml>"
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(FeedsAction.ImportFile("in"))
+        awaitItem() shouldBeEqualTo FeedsEffect.ShowImportTooLarge(5000)
+      }
+      coVerify(exactly = 0) { repository.import(any()) }
+    }
+
+  @Test
   fun `an export writes every feed`() =
     runTest {
       coEvery { repository.allFeeds() } returns listOf(feed, loose)

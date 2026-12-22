@@ -108,6 +108,7 @@ import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
 
 /** [start] opens the add sheet or the file picker when the screen first shows, for a button elsewhere that says so. */
 @Composable
@@ -154,6 +155,9 @@ fun FeedsScreen(viewModel: FeedsViewModel, start: FeedsStart?, onBack: () -> Uni
           }
           FeedsEffect.ShowImportFailed -> {
             snackbars.showSnackbar(resources.getString(R.string.import_failed))
+          }
+          is FeedsEffect.ShowImportTooLarge -> {
+            snackbars.showSnackbar(resources.getString(R.string.import_too_large, NumberFormat.getIntegerInstance().format(effect.max)))
           }
           is FeedsEffect.ShowExported -> {
             snackbars.showSnackbar(resources.getQuantityString(R.plurals.exported, effect.count, effect.count))
