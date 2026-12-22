@@ -48,6 +48,15 @@ class the ViewModels and the worker use to reach feeds and articles.
 - **An article with no usable date is dated when the app first sees it** (`dateGuessed`). Its row
   stays after it's too old to show, for as long as the feed serves it. Otherwise it would come back
   as new after every cleanup. A date in the future counts as unusable.
+- **A feed keeps at most 1,000 articles** (`ArticleDao.MAX_PER_FEED`). A refresh saves only the
+  first 1,000 it parses. `merge` deletes all but the newest 1,000 before it loads the feed's rows,
+  and after it saves, deletes what the feed no longer serves first. Undated articles from one
+  refresh share a time, so deleting by date alone could drop one the feed still serves, and it
+  would come back as new and unread.
+  Undated articles with new links at every refresh would otherwise grow the table without limit,
+  and every refresh loads all of a feed's rows. On a Pixel 9a, a 10 MB feed of them crashed the
+  app from its second refresh on. Real feeds keep far fewer, because dated articles older than
+  yesterday are left out. The 82 feeds in `feeds.opml` serve at most 1,490 items, nearly all old.
 - **The app's `OkHttpClient` refuses plain HTTP,** including a redirect to it, and Coil shares that
   client. Feed and image addresses are upgraded to HTTPS in `common/WebUrl.kt`.
 - **Downloads have size limits.** `FeedFetcher` stops feeds and web pages at 10 MB. Coil's copy of

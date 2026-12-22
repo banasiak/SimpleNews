@@ -167,6 +167,19 @@ class FeedRepositoryTests {
     }
 
   @Test
+  fun `a refresh saves at most the feed's limit of articles`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/f", title = "A")))
+      val items =
+        (1..ArticleDao.MAX_PER_FEED + 200).joinToString("") {
+          "<item><guid>$it</guid><title>$it</title><link>https://a.com/$it</link></item>"
+        }
+      coEvery { fetcher.fetch(any(), any(), any()) } returns success(rss().replace("</channel>", "$items</channel>"))
+      repository.refresh()
+      articles.byFeed(repository.allFeeds().single().id).size shouldBeEqualTo ArticleDao.MAX_PER_FEED
+    }
+
+  @Test
   fun `logos come from the website, then from the feed`() =
     runTest {
       repository.import(

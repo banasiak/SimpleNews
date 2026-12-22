@@ -27,6 +27,38 @@ class ArticleDaoTests {
     }
 
   @Test
+  fun `a feed keeps only its newest articles, even if it flooded the table before`() =
+    runTest {
+      val max = ArticleDao.MAX_PER_FEED
+      // saved without the limit, the way an earlier version could have
+      dao.save((1..max + 500).map { article("old$it", it.toLong(), guessed = true) })
+      dao.merge(1, (1..max).map { article("new$it", 10_000L + it, guessed = true) }, since = 0)
+      val kept = dao.byFeed(1)
+      kept.size shouldBeEqualTo max
+      kept.all { it.guid.startsWith("new") } shouldBeEqualTo true
+      // another feed's articles don't count against it
+      dao.merge(2, listOf(article("a", 1).copy(feedId = 2)), since = 0)
+      dao.byFeed(2).size shouldBeEqualTo 1
+    }
+
+  @Test
+  fun `a feed at its limit drops what it no longer serves, not what it still does`() =
+    runTest {
+      val max = ArticleDao.MAX_PER_FEED
+      // undated, so all of these share the time they were first seen
+      val first = (1..max).map { article("a$it", 100, guessed = true) }
+      dao.merge(1, first, since = 0)
+      dao.setRead(first.map { ArticleId(1, it.guid) }, true)
+      // one new article arrives, and the feed stops serving one from the middle. A deletion by
+      // date, then guid, would drop a1 instead
+      val next = listOf(article("new", 200, guessed = true)) + first.filter { it.guid != "a500" }
+      repeat(3) { dao.merge(1, next, since = 0) }
+      val kept = dao.byFeed(1)
+      kept.map { it.guid }.toSet() shouldBeEqualTo next.map { it.guid }.toSet()
+      kept.filter { !it.read }.map { it.guid } shouldBeEqualTo listOf("new")
+    }
+
+  @Test
   fun `an undated article keeps the time it was first seen`() =
     runTest {
       dao.merge(1, listOf(article("a", 100, guessed = true)), since = 0)

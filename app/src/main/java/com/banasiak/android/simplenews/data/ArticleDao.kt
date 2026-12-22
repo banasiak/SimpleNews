@@ -18,6 +18,9 @@ interface ArticleDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun save(articles: List<Article>)
 
+  @Query("SELECT COUNT(*) FROM articles WHERE feedId = :feedId")
+  suspend fun count(feedId: Long): Int
+
   /**
    * Saves what a feed now serves, keeping each known article's read mark, and the time the app
    * first saw it when its date is a guess.
@@ -32,6 +35,8 @@ interface ArticleDao {
    */
   @Transaction
   suspend fun merge(feedId: Long, incoming: List<Article>, since: Long): Set<String> {
+    // first too, so a feed that flooded the table before the limit loads only what's kept
+    trim(feedId, MAX_PER_FEED)
     val known = byFeed(feedId).associateBy { it.guid }
     val incomingGuids = incoming.mapTo(mutableSetOf()) { it.guid }
     val byContent = known.values.filter { it.guid !in incomingGuids }.associateBy { it.link to it.title }
@@ -57,6 +62,15 @@ interface ArticleDao {
     known.values
       .filter { it.dateGuessed && it.publishedAt < since && it.guid !in servedGuids }
       .forEach { delete(feedId, it.guid) }
+    // articles the feed no longer serves go first. Undated ones from one refresh share a time, and
+    // deleting one the feed still serves would bring it back at the next refresh, as new and unread
+    val excess = count(feedId) - MAX_PER_FEED
+    if (excess > 0) {
+      byFeed(feedId)
+        .sortedWith(compareBy<Article>({ it.guid in servedGuids }, { it.publishedAt }, { it.guid }))
+        .take(excess)
+        .forEach { delete(feedId, it.guid) }
+    }
     return servedGuids
   }
 
@@ -68,6 +82,13 @@ interface ArticleDao {
 
   @Query("DELETE FROM articles WHERE feedId = :feedId AND guid = :guid")
   suspend fun delete(feedId: Long, guid: String)
+
+  /** Deletes all but the newest [keep] of the feed's articles. */
+  @Query(
+    "DELETE FROM articles WHERE feedId = :feedId AND guid NOT IN " +
+      "(SELECT guid FROM articles WHERE feedId = :feedId ORDER BY publishedAt DESC, guid LIMIT :keep)"
+  )
+  suspend fun trim(feedId: Long, keep: Int)
 
   @Query("DELETE FROM articles WHERE publishedAt < :since AND dateGuessed = 0")
   suspend fun deleteBefore(since: Long)
@@ -95,4 +116,13 @@ interface ArticleDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun saveState(state: FetchState)
+
+  companion object {
+    /**
+     * The most articles one feed keeps. A hostile feed of undated articles with new links at every
+     * refresh would otherwise grow the table until a refresh ran out of memory. Real feeds keep far
+     * fewer, since dated articles older than yesterday are left out.
+     */
+    const val MAX_PER_FEED = 1000
+  }
 }

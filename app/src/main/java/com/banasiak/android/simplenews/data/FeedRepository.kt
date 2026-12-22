@@ -138,7 +138,7 @@ class FeedRepository @Inject constructor(
   private suspend fun save(feed: Feed, state: FetchState, result: FetchResult.Success, parsed: ParsedFeed, since: Instant): Set<String> {
     val now = clock.instant()
     val articles =
-      parsed.articles.map { article ->
+      parsed.articles.take(ArticleDao.MAX_PER_FEED).map { article ->
         val published = article.published?.takeIf { it <= now }
         Article(
           feedId = feed.id,
