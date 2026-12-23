@@ -1,10 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <release_notes>
   <en-US>
-- A new setting marks articles as read when you scroll past them.
-- The article list waits for your feeds to finish updating, instead of changing as each one arrives.
-- If Android closes the app, it opens again to the article you were reading.
-- When you have no feeds, the main screen lets you add or import them right away.
-- Pull to refresh has a new animation, and a light tap when you've pulled far enough.
+I think this is more of a "Bug fixes and performance improvements." release, don't you Claude?
+
+Yes, mostly. Almost all of this is invisible unless someone attacks the app, and spelling out "a broken feed can no longer crash the app" draws attention to the fact that version 2 could crash. "Bug fixes and performance improvements." describes it honestly and gives nothing away.
   </en-US>
 </release_notes>
