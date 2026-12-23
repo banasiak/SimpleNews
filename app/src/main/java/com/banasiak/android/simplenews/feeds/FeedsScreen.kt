@@ -1,5 +1,6 @@
 package com.banasiak.android.simplenews.feeds
 
+import android.content.res.Resources
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -81,6 +82,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -107,8 +109,10 @@ import com.banasiak.android.simplenews.ui.SectionLabel
 import com.banasiak.android.simplenews.ui.showUndo
 import com.banasiak.android.simplenews.ui.theme.AppTheme
 import com.banasiak.android.simplenews.ui.theme.Dimen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import kotlin.time.Duration.Companion.milliseconds
 
 /** [start] opens the add sheet or the file picker when the screen first shows, for a button elsewhere that says so. */
 @Composable
@@ -144,20 +148,8 @@ fun FeedsScreen(viewModel: FeedsViewModel, start: FeedsStart?, onBack: () -> Uni
             val message = resources.getString(R.string.removed, effect.title)
             if (snackbars.showUndo(message, resources.getString(R.string.undo))) viewModel.postAction(FeedsAction.UndoRemoveFeed)
           }
-          is FeedsEffect.ShowImported -> {
-            snackbars.showSnackbar(
-              if (effect.count == 0) {
-                resources.getString(R.string.nothing_imported)
-              } else {
-                resources.getQuantityString(R.plurals.imported, effect.count, effect.count)
-              }
-            )
-          }
-          FeedsEffect.ShowImportFailed -> {
-            snackbars.showSnackbar(resources.getString(R.string.import_failed))
-          }
-          is FeedsEffect.ShowImportTooLarge -> {
-            snackbars.showSnackbar(resources.getString(R.string.import_too_large, NumberFormat.getIntegerInstance().format(effect.max)))
+          is FeedsEffect.ShowImported, FeedsEffect.ShowImportFailed, is FeedsEffect.ShowImportTooLarge -> {
+            resources.importMessage(effect)?.let { snackbars.showSnackbar(it) }
           }
           is FeedsEffect.ShowExported -> {
             snackbars.showSnackbar(resources.getQuantityString(R.plurals.exported, effect.count, effect.count))
@@ -691,3 +683,60 @@ private fun FeedsPreview() {
     )
   }
 }
+
+/** Returns what an import's [effect] tells the user, or null if it isn't about an import. */
+internal fun Resources.importMessage(effect: FeedsEffect): String? =
+  when (effect) {
+    is FeedsEffect.ShowImported -> {
+      if (effect.count == 0) getString(R.string.nothing_imported) else getQuantityString(R.plurals.imported, effect.count, effect.count)
+    }
+    FeedsEffect.ShowImportFailed -> {
+      getString(R.string.import_failed)
+    }
+    is FeedsEffect.ShowImportTooLarge -> {
+      getString(R.string.import_too_large, NumberFormat.getIntegerInstance().format(effect.max))
+    }
+    else -> {
+      null
+    }
+  }
+
+// Import is enabled a moment after the question appears, so taps that were already landing on
+// the screen can't answer it
+@Composable
+internal fun ImportDialog(fileImport: FileImport, postAction: (FeedsAction) -> Unit, onCancel: () -> Unit) {
+  val count = fileImport.count
+  var ready by remember { mutableStateOf(false) }
+  LaunchedEffect(count) {
+    ready = false
+    if (count != null) {
+      delay(IMPORT_DELAY)
+      ready = true
+    }
+  }
+  val cancel = {
+    postAction(FeedsAction.CancelImport)
+    onCancel()
+  }
+  AlertDialog(
+    onDismissRequest = { if (!fileImport.adding) cancel() },
+    title = { Text(stringResource(R.string.import_feeds)) },
+    text = {
+      Text(
+        when {
+          count == null -> stringResource(R.string.reading_file)
+          fileImport.adding -> stringResource(R.string.adding_feeds)
+          else -> pluralStringResource(R.plurals.import_prompt, count, count)
+        }
+      )
+    },
+    confirmButton = {
+      TextButton(onClick = { postAction(FeedsAction.ConfirmImport) }, enabled = ready && !fileImport.adding) {
+        Text(stringResource(R.string.import_action))
+      }
+    },
+    dismissButton = { TextButton(onClick = cancel, enabled = !fileImport.adding) { Text(stringResource(R.string.cancel)) } }
+  )
+}
+
+private val IMPORT_DELAY = 700.milliseconds

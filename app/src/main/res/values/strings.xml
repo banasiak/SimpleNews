@@ -106,6 +106,14 @@
   <string name="import_too_large">That file has too many feeds. The most it can have is %1$s.</string>
   <string name="export_failed">Couldn\'t save the file.</string>
   <string name="nothing_imported">No new feeds in that file</string>
+  <string name="import_feeds">Import feeds</string>
+  <string name="import_action">Import</string>
+  <string name="reading_file">Reading the file…</string>
+  <string name="adding_feeds">Adding the feeds…</string>
+  <plurals name="import_prompt">
+    <item quantity="one">Add the feed in this file to Simple News?</item>
+    <item quantity="other">Add the %d feeds in this file to Simple News?</item>
+  </plurals>
   <plurals name="imported">
     <item quantity="one">Added %d feed</item>
     <item quantity="other">Added %d feeds</item>

@@ -24,7 +24,8 @@ feeds you follow, and nothing older. It runs on Android 10 and later.
   from a browser does the same. When a website has several feeds, you choose one.
 - Changes a feed's folder or address. A folder exists for as long as it has a feed in it.
 - Lists the feeds that failed at their last update first, so they're easy to fix or remove.
-- Imports and exports OPML, including folders.
+- Imports and exports OPML, including folders. Opening an OPML file from another app offers to
+  import it.
 
 ## Privacy and security
 

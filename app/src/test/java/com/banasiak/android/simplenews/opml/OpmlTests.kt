@@ -2,11 +2,13 @@ package com.banasiak.android.simplenews.opml
 
 import com.banasiak.android.simplenews.data.Feed
 import org.amshove.kluent.shouldBeEqualTo
+import org.amshove.kluent.shouldBeLessThan
 import org.amshove.kluent.shouldContain
 import org.amshove.kluent.shouldNotBeNull
 import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.time.measureTime
 
 class OpmlTests {
   @Test
@@ -66,5 +68,19 @@ class OpmlTests {
   fun `another kind of file is refused`() {
     parseOpml("<rss></rss>") shouldBeEqualTo null
     parseOpml("hello") shouldBeEqualTo null
+  }
+
+  @Test
+  fun `reads no more than the limit`() {
+    val outlines = (1..10).joinToString("") { """<outline text="$it" xmlUrl="https://a.com/$it"/>""" }
+    parseOpml("<opml><body>$outlines</body></opml>", limit = 3)?.map { it.title } shouldBeEqualTo listOf("1", "2", "3")
+  }
+
+  @Test
+  fun `a folder with a long name and many feeds is read quickly`() {
+    val outlines = (1..5_000).joinToString("") { """<outline text="$it" xmlUrl="https://a.com/$it"/>""" }
+    // the name is cleaned of entities, which is slow at this length, so it should happen only once
+    val text = """<opml><body><outline text="${"&amp;amp;".repeat(2_000)}">$outlines</outline></body></opml>"""
+    measureTime { parseOpml(text)?.size shouldBeEqualTo 5_000 }.inWholeMilliseconds shouldBeLessThan 1_500
   }
 }

@@ -135,6 +135,29 @@ class the ViewModels and the worker use to reach feeds and articles.
   site's feeds, but nothing is saved until the user taps Add. The owner accepted that another app
   can make the phone request an HTTPS address this way. A typed address isn't looked up until Add,
   since a half-typed one can be a different site.
+- **Both activities drop their intent's extras before anything reads them** (`MainActivity` and
+  `AddFeedActivity`). A ViewModel's saved state starts from them, so another app could send a value
+  of the wrong type under the state's key, or one of a class the app doesn't have, and either one
+  crashed the app. `AddFeedActivity` reads only the shared text or file first. A feature that sends
+  `MainActivity` an extra has to change this, or the extra will be gone.
+- **Another app can open or share an OPML file to `AddFeedActivity`,** which asks before importing
+  it. Feed readers type OPML as `text/x-opml`, but Android doesn't know `.opml`, so the Files app
+  sends it as `application/octet-stream` at an address with no name in it, and a name pattern can't
+  match. So every unknown file opened from a `content://` address is offered, the way Google Wallet
+  and the Google app do it, and the import reads it as OPML or says it can't. A share has no address
+  to tell by, so only `text/x-opml` is offered there. Only `content://` addresses are read, because
+  a `file://` one could name the app's own private files. A path pattern is ignored unless the
+  filter also names a host, which is how the Google app's filter for 3D models matches any unknown
+  file. A plain-text share's attachment is ignored, so a link shared with a picture still opens "Add
+  a feed".
+  The dialog shows at once, saying "Reading the file…", because a slow provider otherwise left an
+  invisible screen taking every tap. Import is enabled 0.7 seconds after the question appears, so
+  taps already landing on the screen can't answer it, and the dialog stays up while the feeds are
+  added. `FeedsViewModel` sends its effects through a buffered `Channel`, unlike the other
+  ViewModels' `SharedFlow`, because an outcome sent during a rotation was dropped and the invisible
+  screen stayed open. `parseOpml` stops one feed past the import limit, skips duplicates as it goes,
+  and cleans each folder's name once, because a small file with one long folder name kept a
+  processor busy for minutes.
 - **Local network addresses are allowed on purpose.** A feed, a shared link or an image in a feed
   can name a host on the phone's own network, such as `192.168.1.1` or a `.local` name, and the app
   will fetch it over HTTPS. The owner decided that isn't an issue, so a security audit shouldn't
@@ -241,6 +264,11 @@ a picture at every launch (SR-28). Still open:
   parse running past its time limit, and the 15th share ran the app out of memory on a Pixel 9a.
   It needs a hostile app on the phone, so the owner left it. Refusing a lookup while two such
   parses are still running would fix it.
+- SR-36: another app on the phone can block or crash Simple News by opening many slow or large
+  files at once. 64 stalled files used up every IO thread, and three 10 MB files at once ran the
+  app out of memory, before an import was capped at 2 MB. Like SR-27, it needs a hostile app on the
+  phone, so the owner left it. Reading one file at a time, with a time limit that closes a stalled
+  stream, would fix it.
 - SR-7: the only known advisories were in build tools, and none ships in the app. Check again at
   the next plugin bump.
 - SR-8: the repository has no `SECURITY.md`, and GitHub's private vulnerability reporting is off.

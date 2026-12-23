@@ -17,7 +17,9 @@ data class FeedsState(
   val feeds: List<FeedRow> = emptyList(),
   val query: String = "",
   val openFeedId: Long? = null,
-  val addressForm: AddressForm? = null
+  val addressForm: AddressForm? = null,
+  // a file another app opened, from reading it until its feeds are added or turned down
+  val fileImport: FileImport? = null
 ) {
   private val matches = feeds.filter { it.feed.matches(query.trim()) }
 
@@ -35,11 +37,14 @@ data class FeedsState(
 
   override fun toString(): String =
     "FeedsState(loading=$loading, offline=$offline, feeds=${feeds.size}, shown=${matches.size}, broken=${broken.size}, " +
-      "openFeedId=$openFeedId, editing=${addressForm != null})"
+      "openFeedId=$openFeedId, editing=${addressForm != null}, fileImport=$fileImport)"
 }
 
 private fun Feed.matches(query: String): Boolean =
   title.contains(query, ignoreCase = true) || url.contains(query, ignoreCase = true) || folder.orEmpty().contains(query, ignoreCase = true)
+
+// count is null while the file is read, and adding is true once the user has confirmed
+data class FileImport(val count: Int? = null, val adding: Boolean = false)
 
 data class FolderSection(val name: String?, val feeds: List<FeedRow>)
 
@@ -101,6 +106,12 @@ sealed class FeedsAction {
   data object CancelAddress : FeedsAction()
 
   data class ImportFile(val uri: String) : FeedsAction()
+
+  data class OpenFile(val uri: String) : FeedsAction()
+
+  data object ConfirmImport : FeedsAction()
+
+  data object CancelImport : FeedsAction()
 
   data class ExportFile(val uri: String, val title: String) : FeedsAction()
 }

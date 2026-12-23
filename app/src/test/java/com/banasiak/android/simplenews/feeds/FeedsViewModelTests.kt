@@ -255,6 +255,84 @@ class FeedsViewModelTests {
     }
 
   @Test
+  fun `a file another app opened is imported only after the user confirms`() =
+    runTest {
+      documents.files["in"] =
+        """<opml><body><outline text="A" xmlUrl="https://a.com/"/><outline text="B" xmlUrl="https://b.com/"/></body></opml>"""
+      coEvery { repository.import(any()) } returns 2
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(FeedsAction.OpenFile("in"))
+        vm.stateFlow.value.fileImport shouldBeEqualTo FileImport(count = 2)
+        coVerify(exactly = 0) { repository.import(any()) }
+        // asked again after a rotation, the same file isn't read again
+        documents.files["in"] = "changed"
+        vm.postAction(FeedsAction.OpenFile("in"))
+        vm.stateFlow.value.fileImport shouldBeEqualTo FileImport(count = 2)
+
+        vm.postAction(FeedsAction.ConfirmImport)
+        awaitItem() shouldBeEqualTo FeedsEffect.ShowImported(2)
+        vm.stateFlow.value.fileImport shouldBeEqualTo null
+        coVerify(exactly = 1) { repository.import(match { it.size == 2 }) }
+        coVerify { repository.refreshWithLogos() }
+      }
+    }
+
+  @Test
+  fun `a file another app opened can be turned down, or fail before asking`() =
+    runTest {
+      documents.files["in"] = """<opml><body><outline text="A" xmlUrl="https://a.com/"/></body></opml>"""
+      documents.files["empty"] = "<opml><body></body></opml>"
+      documents.files["other"] = "This is not a feed list"
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(FeedsAction.OpenFile("in"))
+        vm.postAction(FeedsAction.CancelImport)
+        vm.stateFlow.value.fileImport shouldBeEqualTo null
+        vm.postAction(FeedsAction.ConfirmImport)
+        vm.postAction(FeedsAction.OpenFile("empty"))
+        awaitItem() shouldBeEqualTo FeedsEffect.ShowImported(0)
+        vm.postAction(FeedsAction.OpenFile("other"))
+        awaitItem() shouldBeEqualTo FeedsEffect.ShowImportFailed
+        vm.postAction(FeedsAction.OpenFile("missing"))
+        awaitItem() shouldBeEqualTo FeedsEffect.ShowImportFailed
+        vm.stateFlow.value.fileImport shouldBeEqualTo null
+      }
+      coVerify(exactly = 0) { repository.import(any()) }
+    }
+
+  @Test
+  fun `an outcome reported while no screen is collecting waits for the next one`() =
+    runTest {
+      val vm = viewModel()
+      // as if the activity were being recreated by a rotation when the read failed
+      vm.postAction(FeedsAction.OpenFile("missing"))
+      vm.effectFlow.test { awaitItem() shouldBeEqualTo FeedsEffect.ShowImportFailed }
+    }
+
+  @Test
+  fun `the import can't be turned down once it's adding the feeds`() =
+    runTest {
+      documents.files["in"] = """<opml><body><outline text="A" xmlUrl="https://a.com/"/></body></opml>"""
+      val gate = CompletableDeferred<Unit>()
+      coEvery { repository.import(any()) } coAnswers {
+        gate.await()
+        1
+      }
+      val vm = viewModel()
+      vm.effectFlow.test {
+        vm.postAction(FeedsAction.OpenFile("in"))
+        vm.postAction(FeedsAction.ConfirmImport)
+        vm.stateFlow.value.fileImport shouldBeEqualTo FileImport(count = 1, adding = true)
+        vm.postAction(FeedsAction.CancelImport)
+        vm.stateFlow.value.fileImport shouldBeEqualTo FileImport(count = 1, adding = true)
+        gate.complete(Unit)
+        awaitItem() shouldBeEqualTo FeedsEffect.ShowImported(1)
+        vm.stateFlow.value.fileImport shouldBeEqualTo null
+      }
+    }
+
+  @Test
   fun `an import with too many feeds adds none`() =
     runTest {
       val outlines = (0..5000).joinToString("") { """<outline text="$it" xmlUrl="https://a.com/$it"/>""" }

@@ -47,6 +47,24 @@
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="text/plain" />
       </intent-filter>
+      <!-- OPML has no official type. Feed readers use text/x-opml, but Android doesn't know .opml,
+        so the Files app types it as unknown, at an address without its name. So every unknown file
+        is offered, and the import reads it as OPML or says it can't. A share has no address, so it
+        can't be matched against a scheme -->
+      <intent-filter android:label="@string/import_feeds">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="text/x-opml" />
+        <data android:mimeType="application/x-opml" />
+        <data android:mimeType="application/octet-stream" />
+      </intent-filter>
+      <intent-filter android:label="@string/import_feeds">
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/x-opml" />
+        <data android:mimeType="application/x-opml" />
+      </intent-filter>
     </activity>
 
     <!-- App provides WorkManager's configuration, so that Hilt can build the worker -->

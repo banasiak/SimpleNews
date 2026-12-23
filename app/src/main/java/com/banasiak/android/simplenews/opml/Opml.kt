@@ -9,25 +9,33 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
+import java.util.IdentityHashMap
 
 /**
- * Reads the feeds in an OPML file, each with the name of the folder directly around it. Returns
- * null if [text] isn't OPML. jsoup doesn't load external entities, so a hostile file can't either.
+ * Reads the feeds in an OPML file, each with the name of the folder directly around it, and at most
+ * [limit] of them. Returns null if [text] isn't OPML. jsoup doesn't load external entities, so a
+ * hostile file can't either.
  */
-fun parseOpml(text: String): List<Feed>? {
+fun parseOpml(text: String, limit: Int = Int.MAX_VALUE): List<Feed>? {
   val document = Jsoup.parse(text, Parser.xmlParser())
   if (document.selectFirst("opml") == null) return null
-  return document
-    .select("outline")
-    .mapNotNull { outline ->
-      val url = httpsUrlOrNull(outline.attributeText("xmlUrl")) ?: return@mapNotNull null
+  val feeds = LinkedHashMap<String, Feed>()
+  // each folder's name is worked out once, however many feeds it holds
+  val folders = IdentityHashMap<Element, String>()
+  for (outline in document.select("outline")) {
+    if (feeds.size >= limit) break
+    val url = httpsUrlOrNull(outline.attributeText("xmlUrl")) ?: continue
+    if (url in feeds) continue
+    val parent = outline.parent()?.takeIf { it.normalName() == "outline" }
+    feeds[url] =
       Feed(
         url = url,
         title = feedTitle(outline.name(), url),
         siteUrl = httpsUrlOrNull(outline.attributeText("htmlUrl")),
-        folder = outline.parent()?.takeIf { it.normalName() == "outline" }?.name()?.ifEmpty { null }
+        folder = parent?.let { folders.getOrPut(it) { it.name() } }?.ifEmpty { null }
       )
-    }.distinctBy { it.url }
+  }
+  return feeds.values.toList()
 }
 
 /** Writes [feeds] as OPML, with the feeds in a folder nested inside an outline of that name. */

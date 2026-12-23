@@ -18,11 +18,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -45,11 +45,19 @@ class FeedsViewModel @Inject constructor(
   private val _stateFlow = MutableStateFlow(state)
   val stateFlow = _stateFlow.asStateFlow()
 
-  private val _effectFlow = MutableSharedFlow<FeedsEffect>(extraBufferCapacity = 1)
-  val effectFlow = _effectFlow.asSharedFlow()
+  // a channel, not a shared flow, so an effect sent while the screen is being recreated, such as
+  // during a rotation, waits for it instead of being dropped
+  private val effects = Channel<FeedsEffect>(Channel.BUFFERED)
+  val effectFlow = effects.receiveAsFlow()
 
   private var checkJob: Job? = null
   private var lastRemoved: RemovedFeed? = null
+
+  // a file another app opened, and its feeds once read, kept out of the state because there can be
+  // thousands
+  private var openedFile: String? = null
+  private var openedFeeds: List<Feed>? = null
+  private var readJob: Job? = null
 
   init {
     viewModelScope.launch {
@@ -64,7 +72,7 @@ class FeedsViewModel @Inject constructor(
     Timber.d("postAction(): ${action.javaClass.simpleName}")
     when (action) {
       FeedsAction.Back -> {
-        _effectFlow.tryEmit(FeedsEffect.NavBack)
+        effects.trySend(FeedsEffect.NavBack)
       }
       is FeedsAction.Search -> {
         state = state.copy(query = action.query)
@@ -121,7 +129,25 @@ class FeedsViewModel @Inject constructor(
         undoRemove()
       }
       is FeedsAction.ImportFile -> {
-        import(action.uri)
+        viewModelScope.launch { read(action.uri)?.let { importFeeds(it) } }
+      }
+      is FeedsAction.OpenFile -> {
+        openFile(action.uri)
+      }
+      FeedsAction.ConfirmImport -> {
+        val feeds = openedFeeds ?: return
+        openedFeeds = null
+        state = state.copy(fileImport = state.fileImport?.copy(adding = true))
+        viewModelScope.launch {
+          importFeeds(feeds)
+          state = state.copy(fileImport = null)
+        }
+      }
+      FeedsAction.CancelImport -> {
+        if (state.fileImport?.adding == true) return
+        readJob?.cancel()
+        openedFeeds = null
+        state = state.copy(fileImport = null)
       }
       is FeedsAction.ExportFile -> {
         export(action.uri, action.title)
@@ -143,7 +169,7 @@ class FeedsViewModel @Inject constructor(
         val result = if (form.feed == null) repository.add(address, form.folder) else repository.changeAddress(form.feed, address)
         showResult(result)
         if (result is AddressResult.Saved) {
-          if (form.feed == null) _effectFlow.tryEmit(FeedsEffect.ShowAdded(result.title))
+          if (form.feed == null) effects.trySend(FeedsEffect.ShowAdded(result.title))
           applicationScope.launch { repository.refreshLogos() }
         }
       }
@@ -176,7 +202,7 @@ class FeedsViewModel @Inject constructor(
     viewModelScope.launch {
       // null for a second tap, which mustn't replace what Undo brings back
       lastRemoved = repository.remove(feed) ?: return@launch
-      _effectFlow.tryEmit(FeedsEffect.ShowRemoved(feed.title))
+      effects.trySend(FeedsEffect.ShowRemoved(feed.title))
     }
   }
 
@@ -186,26 +212,49 @@ class FeedsViewModel @Inject constructor(
     viewModelScope.launch { repository.restore(removed) }
   }
 
-  private fun import(uri: String) {
-    viewModelScope.launch {
-      val feeds =
-        attempt(onFailure = { Timber.w(it, "Import failed") }) {
-          withContext(dispatcher) { parseOpml(documents.read(uri)) }
+  // any app can open a file here, so nothing is imported until the user confirms. The same file is
+  // read once, though the activity asks again after a rotation
+  private fun openFile(uri: String) {
+    if (uri == openedFile) return
+    openedFile = uri
+    state = state.copy(fileImport = FileImport())
+    readJob =
+      viewModelScope.launch {
+        val feeds = read(uri)
+        if (feeds.isNullOrEmpty()) {
+          if (feeds != null) effects.trySend(FeedsEffect.ShowImported(0))
+          state = state.copy(fileImport = null)
+          return@launch
         }
-      if (feeds == null) {
-        _effectFlow.tryEmit(FeedsEffect.ShowImportFailed)
-        return@launch
+        openedFeeds = feeds
+        state = state.copy(fileImport = FileImport(count = feeds.size))
       }
-      if (feeds.size > MAX_IMPORT) {
-        _effectFlow.tryEmit(FeedsEffect.ShowImportTooLarge(MAX_IMPORT))
-        return@launch
+  }
+
+  // returns the feeds in the OPML file at [uri], or null after reporting why it can't be imported
+  private suspend fun read(uri: String): List<Feed>? {
+    val feeds =
+      attempt(onFailure = { Timber.w(it, "Import failed") }) {
+        // one past the limit, so a file over it is refused rather than cut short
+        withContext(dispatcher) { parseOpml(documents.read(uri), limit = MAX_IMPORT + 1) }
       }
-      val count = repository.import(feeds)
-      _effectFlow.tryEmit(FeedsEffect.ShowImported(count))
-      if (count > 0) {
-        // the user can leave this screen before dozens of feeds have loaded
-        applicationScope.launch { repository.refreshWithLogos() }
-      }
+    if (feeds == null) {
+      effects.trySend(FeedsEffect.ShowImportFailed)
+      return null
+    }
+    if (feeds.size > MAX_IMPORT) {
+      effects.trySend(FeedsEffect.ShowImportTooLarge(MAX_IMPORT))
+      return null
+    }
+    return feeds
+  }
+
+  private suspend fun importFeeds(feeds: List<Feed>) {
+    val count = repository.import(feeds)
+    effects.trySend(FeedsEffect.ShowImported(count))
+    if (count > 0) {
+      // the user can leave this screen before dozens of feeds have loaded
+      applicationScope.launch { repository.refreshWithLogos() }
     }
   }
 
@@ -217,7 +266,7 @@ class FeedsViewModel @Inject constructor(
           documents.write(uri, withContext(dispatcher) { writeOpml(title, feeds) })
           feeds.size
         }
-      _effectFlow.tryEmit(count?.let { FeedsEffect.ShowExported(it) } ?: FeedsEffect.ShowExportFailed)
+      effects.trySend(count?.let { FeedsEffect.ShowExported(it) } ?: FeedsEffect.ShowExportFailed)
     }
   }
 }
