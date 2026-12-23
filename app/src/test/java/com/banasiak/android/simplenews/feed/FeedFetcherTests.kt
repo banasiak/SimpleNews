@@ -8,6 +8,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -23,7 +24,9 @@ import org.amshove.kluent.shouldBeInstanceOf
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class FeedFetcherTests {
   private val server = MockWebServer()
@@ -143,6 +146,31 @@ class FeedFetcherTests {
         FeedFetcher(client, dispatcher).fetch(url()) shouldBeEqualTo FetchResult.Failure(FetchError.NOT_FOUND)
       }
       closedOn.orEmpty().startsWith("fetch-thread") shouldBeEqualTo true
+    }
+
+  @Test
+  fun `an unexpected error inside OkHttp fails the fetch, and ends no thread`() =
+    runTest {
+      val uncaught = CopyOnWriteArrayList<Throwable>()
+      val handler = Thread.getDefaultUncaughtExceptionHandler()
+      Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
+      try {
+        // stands in for a response that makes OkHttp throw something other than an IOException
+        val failing = Interceptor { throw IllegalStateException() }
+        val client =
+          AppModule.provideHttpClient(
+            BuildInfo(versionCode = 7, packageName = "com.example.news", debug = false),
+            extra = setOf(failing)
+          )
+        FeedFetcher(client, Dispatchers.Unconfined).fetch(url()) shouldBeEqualTo FetchResult.Failure(FetchError.OFFLINE)
+        // OkHttp throws again as its thread finishes the call, so wait for its threads to end
+        client.dispatcher.executorService.shutdown()
+        client.dispatcher.executorService.awaitTermination(5, TimeUnit.SECONDS)
+        Thread.sleep(200)
+        uncaught shouldBeEqualTo emptyList()
+      } finally {
+        Thread.setDefaultUncaughtExceptionHandler(handler)
+      }
     }
 
   @Test

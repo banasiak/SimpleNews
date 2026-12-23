@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import okhttp3.ConnectionSpec
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import javax.inject.Singleton
@@ -62,7 +63,17 @@ object AppModule {
   fun provideHttpClient(buildInfo: BuildInfo, @ExtraInterceptors extra: Set<@JvmSuppressWildcards Interceptor>): OkHttpClient =
     OkHttpClient
       .Builder()
-      .apply { extra.forEach(::addInterceptor) }
+      // first, so it wraps every step after it, OkHttp's own included. OkHttp can throw something
+      // other than an IOException for some responses, and on an async call it then throws that
+      // again on its own thread, where nothing can catch it and Android ends the app. An
+      // IOException is only reported, so a feed or an image that fails this way just fails
+      .addInterceptor { chain ->
+        try {
+          chain.proceed(chain.request())
+        } catch (e: RuntimeException) {
+          throw IOException(e)
+        }
+      }.apply { extra.forEach(::addInterceptor) }
       // leaving out CLEARTEXT makes any plain http request fail, including one from a redirect
       .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
       .followSslRedirects(false)

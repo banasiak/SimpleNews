@@ -114,6 +114,13 @@ class the ViewModels and the worker use to reach feeds and articles.
   `FeedRepository`), in a refresh and in the logo search. Without it, the error cancelled every
   other feed's fetch, and the same feed did it again at every refresh. The failed feed keeps its
   last status, and the error is only logged. An `OutOfMemoryError` isn't caught.
+- **The HTTP client's first interceptor turns any unexpected exception into an `IOException`**
+  (`provideHttpClient` in `AppModule`). OkHttp throws something other than an `IOException` for some
+  responses. On an async call it then throws that again on its own thread, where nothing can catch
+  it, and Android ends the app. Coil shares the client, so one picture in an article crashed the app
+  at every launch, before the user could reach Settings. An `IOException` is only reported, so the
+  feed or the picture just fails. The interceptor has to stay first, ahead of the extra
+  interceptors, so that it wraps every later step, OkHttp's own included.
 - **The HTTP client takes extra interceptors from an `@ExtraInterceptors` set,** which is empty in
   the app. Only the store's screenshot copy adds one, `DemoDates` in `store/screenshot-copy/src`,
   which moves the blog's newest posts onto yesterday and today. That code isn't compiled by the
