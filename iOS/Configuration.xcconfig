@@ -1,0 +1,2 @@
+SIMPLE_NEWS_BUNDLE_ID = org.simplenews.ios
+SIMPLE_NEWS_APP_GROUP = group.$(SIMPLE_NEWS_BUNDLE_ID)

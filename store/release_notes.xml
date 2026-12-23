@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<release_notes>
-  <en-US>
-I think this is more of a "Bug fixes and performance improvements." release, don't you Claude?
-
-Yes, mostly. Almost all of this is invisible unless someone attacks the app, and spelling out "a broken feed can no longer crash the app" draws attention to the fact that version 2 could crash. "Bug fixes and performance improvements." describes it honestly and gives nothing away.
-  </en-US>
-</release_notes>
