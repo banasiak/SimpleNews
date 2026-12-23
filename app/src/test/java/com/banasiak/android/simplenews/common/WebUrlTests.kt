@@ -31,6 +31,12 @@ class WebUrlTests {
   }
 
   @Test
+  fun `an address's length is counted as it's stored`() {
+    httpsUrlOrNull("a.com/${"{".repeat(1_300)}")?.length shouldBeEqualTo 3_914
+    httpsUrlOrNull("a.com/${"{".repeat(1_400)}") shouldBeEqualTo null
+  }
+
+  @Test
   fun `a link resolves against its base but never to another scheme`() {
     resolveWebUrl("https://example.com/a/", "b").toString() shouldBeEqualTo "https://example.com/a/b"
     resolveWebUrl("https://example.com/a/", "//cdn.example.com/b").toString() shouldBeEqualTo "https://cdn.example.com/b"

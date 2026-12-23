@@ -18,7 +18,7 @@ fun httpsUrlOrNull(text: String?): String? {
   val trimmed = text?.trim()?.replace(FEED_SCHEME, "").orEmpty()
   if (trimmed.isEmpty() || trimmed.length > MAX_URL_LENGTH || trimmed.any { it.isWhitespace() }) return null
   val url = (if (SCHEME.containsMatchIn(trimmed)) trimmed else "https://$trimmed").toHttpUrlOrNull() ?: return null
-  return url.upgraded().toString().takeIf { '.' in url.host || ':' in url.host }
+  return url.upgraded().storable()?.takeIf { '.' in url.host || ':' in url.host }?.toString()
 }
 
 /**
@@ -50,7 +50,7 @@ private fun String.withoutPunctuation(): String {
 fun resolveWebUrl(base: String?, link: String?): HttpUrl? {
   val trimmed = link?.trim().orEmpty()
   if (trimmed.isEmpty() || trimmed.length > MAX_URL_LENGTH) return null
-  return (trimmed.toHttpUrlOrNull() ?: base?.toHttpUrlOrNull()?.resolve(trimmed))?.takeIf { it.toString().length <= MAX_URL_LENGTH }
+  return (trimmed.toHttpUrlOrNull() ?: base?.toHttpUrlOrNull()?.resolve(trimmed))?.storable()
 }
 
 /**
@@ -67,3 +67,6 @@ fun HttpUrl.upgraded(): HttpUrl =
   } else {
     newBuilder().scheme("https").port(if (port == 80) 443 else port).build()
   }
+
+// the address as it's stored, which can be longer than the text it came from
+private fun HttpUrl.storable(): HttpUrl? = takeIf { it.toString().length <= MAX_URL_LENGTH }

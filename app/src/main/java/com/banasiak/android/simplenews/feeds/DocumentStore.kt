@@ -62,6 +62,7 @@ class UriDocumentStore @Inject constructor(
   }
 
   private companion object {
-    const val MAX_BYTES = 10 * 1024 * 1024
+    // an OPML file of 5,000 ordinary feeds is well under 1 MB
+    const val MAX_BYTES = 2 * 1024 * 1024
   }
 }
