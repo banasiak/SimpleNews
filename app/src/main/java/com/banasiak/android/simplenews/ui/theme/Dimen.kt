@@ -27,4 +27,7 @@ object Dimen {
   val swipeFling = 600.dp
 
   val articleImage = 80.dp
+
+  // an app's icon in a list of links, and the width every other icon in the list is centered in
+  val appIcon = 32.dp
 }

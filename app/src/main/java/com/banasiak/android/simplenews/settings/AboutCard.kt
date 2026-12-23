@@ -31,9 +31,6 @@ import com.banasiak.android.simplenews.ui.GroupTitle
 import com.banasiak.android.simplenews.ui.LinkRow
 import com.banasiak.android.simplenews.ui.theme.Dimen
 
-// the same size as the other apps' icons
-private val APP_ICON_SIZE = 32.dp
-
 @Composable
 fun AboutCard(versionCode: Int, debug: Boolean, postAction: (SettingsAction) -> Unit) {
   GroupTitle(stringResource(R.string.about))
@@ -41,7 +38,7 @@ fun AboutCard(versionCode: Int, debug: Boolean, postAction: (SettingsAction) -> 
     ListItem(
       content = { Text(stringResource(R.string.app_name)) },
       supportingContent = { Text(stringResource(R.string.version, versionCode)) },
-      leadingContent = { AppIcon(debug, Modifier.size(APP_ICON_SIZE)) },
+      leadingContent = { AppIcon(debug, Modifier.size(Dimen.appIcon)) },
       trailingContent = { BuildLabel(debug) },
       modifier = Modifier.clickable(onClickLabel = stringResource(R.string.open_in_play)) { postAction(SettingsAction.TapApp) },
       verticalAlignment = Alignment.CenterVertically,
