@@ -8,13 +8,17 @@ import com.banasiak.android.simplenews.feed.SiteFeed
 import com.banasiak.android.simplenews.feedDatabase
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.spyk
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.amshove.kluent.shouldBeEqualTo
 import org.amshove.kluent.shouldBeInstanceOf
+import org.jsoup.Jsoup
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -265,6 +269,52 @@ class FeedRepositoryTests {
       repository.refreshLogos()
       repository.fetchStates.first().values.map { it.logoUrl } shouldBeEqualTo listOf("https://a.com/i.png", "https://example.com/feed.png")
       coVerify(exactly = 1) { fetcher.fetch("https://a.com/") }
+    }
+
+  @Test
+  fun `an article jsoup can't read is saved without its summary`() =
+    runTest {
+      repository.import(listOf(Feed(url = "https://a.com/f", title = "A"), Feed(url = "https://b.com/f", title = "B")))
+      val items =
+        "<item><title>Bad</title><link>https://a.com/1</link><description>unreadable</description></item>" +
+          "<item><title>Good</title><link>https://a.com/2</link><description>Text</description></item>"
+      coEvery { fetcher.fetch("https://a.com/f", any(), any()) } returns success(channel(items))
+      coEvery { fetcher.fetch("https://b.com/f", any(), any()) } returns
+        success(channel("<item><title>B</title><link>https://b.com/1</link></item>"))
+      // stands in for the malformed markup that makes jsoup throw
+      mockkStatic(Jsoup::class)
+      try {
+        every { Jsoup.parse(any<String>()) } answers { callOriginal() }
+        every { Jsoup.parse(match<String> { "unreadable" in it }) } throws IllegalStateException()
+        repository.refresh() shouldBeEqualTo true
+      } finally {
+        unmockkStatic(Jsoup::class)
+      }
+      shown().map { it.title to it.summary }.toSet() shouldBeEqualTo setOf("Bad" to null, "Good" to "Text", "B" to null)
+    }
+
+  @Test
+  fun `one feed's unexpected error doesn't stop the others`() =
+    runTest {
+      repository.import(
+        listOf(
+          Feed(url = "https://a.com/f", title = "A", siteUrl = "https://a.com/"),
+          Feed(url = "https://b.com/f", title = "B", siteUrl = "https://b.com/")
+        )
+      )
+      coEvery { fetcher.fetch("https://a.com/f", any(), any()) } throws IllegalStateException()
+      coEvery { fetcher.fetch("https://b.com/f", any(), any()) } returns
+        success(channel("<item><title>B</title><link>https://b.com/1</link></item>"))
+      repository.refresh() shouldBeEqualTo true
+      shown().single().title shouldBeEqualTo "B"
+
+      coEvery { fetcher.fetch("https://a.com/f", any(), any()) } returns
+        success(channel("<item><title>A</title><link>https://a.com/1</link></item>"))
+      repository.refresh()
+      coEvery { fetcher.fetch("https://a.com/") } throws IllegalStateException()
+      coEvery { fetcher.fetch("https://b.com/") } returns success("""<link rel="icon" href="/i.png">""", "https://b.com/")
+      repository.refreshLogos()
+      repository.fetchStates.first().values.mapNotNull { it.logoUrl } shouldBeEqualTo listOf("https://b.com/i.png")
     }
 
   @Test

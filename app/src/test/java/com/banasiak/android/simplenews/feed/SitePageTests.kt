@@ -1,7 +1,14 @@
 package com.banasiak.android.simplenews.feed
 
+import io.mockk.every
+import io.mockk.mockkConstructor
+import io.mockk.mockkStatic
+import io.mockk.unmockkConstructor
+import io.mockk.unmockkStatic
 import org.amshove.kluent.shouldBeEqualTo
 import org.amshove.kluent.shouldBeLessThan
+import org.jsoup.Jsoup
+import org.jsoup.parser.StreamParser
 import org.junit.jupiter.api.Test
 import kotlin.time.measureTime
 
@@ -99,5 +106,23 @@ class SitePageTests {
   fun `links the parser read ahead are found`() {
     val html = """<head><noscript><meta> <meta> </noscript><link rel="icon" href="/i.png"></head>"""
     siteLogo(html, "https://example.com/").logoUrl shouldBeEqualTo "https://example.com/i.png"
+  }
+
+  @Test
+  fun `a page jsoup can't read has no links`() {
+    // stands in for the malformed markup that makes jsoup throw
+    mockkStatic(Jsoup::class)
+    mockkConstructor(StreamParser::class)
+    try {
+      every { anyConstructed<StreamParser>().parse(any<String>(), any()) } throws IllegalStateException()
+      every { Jsoup.parse(any<String>(), any<String>()) } throws IllegalStateException()
+      val html = """<head><link rel="alternate" type="application/rss+xml" href="/feed"><link rel="icon" href="/i.png">"""
+      siteLogo(html, "https://example.com/") shouldBeEqualTo SiteLogo(null, "https://example.com/favicon.ico")
+      siteFeeds(html, "https://example.com/") shouldBeEqualTo emptyList()
+      siteFeeds(html, "https://www.youtube.com/") shouldBeEqualTo emptyList()
+    } finally {
+      unmockkConstructor(StreamParser::class)
+      unmockkStatic(Jsoup::class)
+    }
   }
 }

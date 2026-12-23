@@ -1,6 +1,7 @@
 package com.banasiak.android.simplenews.data
 
 import com.banasiak.android.simplenews.common.DefaultDispatcher
+import com.banasiak.android.simplenews.common.attempt
 import com.banasiak.android.simplenews.common.httpsUrlOrNull
 import com.banasiak.android.simplenews.common.startOfYesterday
 import com.banasiak.android.simplenews.feed.FeedFetcher
@@ -25,6 +26,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -89,7 +91,7 @@ class FeedRepository @Inject constructor(
   private suspend fun refreshAll(): Boolean {
     val since = clock.startOfYesterday()
     val feeds = feedDao.all()
-    val succeeded = feeds.mapConcurrently { refresh(it, since) }
+    val succeeded = feeds.mapConcurrently(failed = false) { refresh(it, since) }
     articleDao.deleteBefore(since.toEpochMilli())
     deleteOrphans()
     return feeds.isEmpty() || succeeded.any { it }
@@ -192,7 +194,7 @@ class FeedRepository @Inject constructor(
 
   private suspend fun findLogos() {
     val now = clock.instant()
-    feedDao.all().mapConcurrently { feed ->
+    feedDao.all().mapConcurrently(failed = Unit) { feed ->
       val state = articleDao.state(feed.id) ?: return@mapConcurrently
       val age = state.logoCheckedAt?.let { Duration.between(Instant.ofEpochMilli(it), now) }
       if (state.error != null || (age != null && age < LOGO_LIFETIME)) return@mapConcurrently
@@ -337,9 +339,13 @@ class FeedRepository @Inject constructor(
     stored.filter { it !in subscribed }.forEach { articleDao.deleteFeed(it) }
   }
 
-  private suspend fun <T, R> List<T>.mapConcurrently(transform: suspend (T) -> R): List<R> {
+  // one feed's unexpected error gives [failed] for that feed alone. Without the catch, it would
+  // cancel the others, and the same feed would do it again at every refresh
+  private suspend fun <T, R> List<T>.mapConcurrently(failed: R, transform: suspend (T) -> R): List<R> {
     val permits = Semaphore(MAX_CONCURRENT)
-    return coroutineScope { map { async { permits.withPermit { transform(it) } } }.awaitAll() }
+    return coroutineScope {
+      map { async { permits.withPermit { attempt(onFailure = { Timber.w(it, "A feed failed") }) { transform(it) } ?: failed } } }.awaitAll()
+    }
   }
 
   // true for a day after the feed took too long to read. A time in the future, after the clock was

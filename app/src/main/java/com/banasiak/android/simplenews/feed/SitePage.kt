@@ -1,5 +1,6 @@
 package com.banasiak.android.simplenews.feed
 
+import com.banasiak.android.simplenews.common.attempt
 import com.banasiak.android.simplenews.common.resolveHttpsUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.jsoup.Jsoup
@@ -41,7 +42,7 @@ internal class PageLinks(val links: List<PageLink>, val base: String)
  * others.
  */
 fun siteFeeds(html: String, url: String): List<SiteFeed> {
-  val page = if (url.toHttpUrlOrNull()?.host in WHOLE_PAGE_HOSTS) wholePageLinks(html, url) else headLinks(html, url)
+  val page = pageLinks(url) { if (url.toHttpUrlOrNull()?.host in WHOLE_PAGE_HOSTS) wholePageLinks(html, url) else headLinks(html, url) }
   val feeds =
     page.links
       .filter { "alternate" in it.rel && (it.type == "application/rss+xml" || it.type == "application/atom+xml") }
@@ -52,7 +53,7 @@ fun siteFeeds(html: String, url: String): List<SiteFeed> {
 
 /** Returns the largest icon that the head of [html], downloaded from [url], links to. */
 fun siteLogo(html: String, url: String): SiteLogo {
-  val page = headLinks(html, url)
+  val page = pageLinks(url) { headLinks(html, url) }
   val icons =
     page.links.filter { link ->
       // Coil needs another library to draw SVG
@@ -91,6 +92,9 @@ internal fun headLinks(html: String, url: String, left: (Document) -> Unit = { }
     left(document)
     PageLinks(links, document.baseUri())
   }
+
+// jsoup throws on some malformed markup, and a page it can't read counts as one without links
+private inline fun pageLinks(url: String, read: () -> PageLinks): PageLinks = attempt { read() } ?: PageLinks(emptyList(), url)
 
 private fun wholePageLinks(html: String, url: String): PageLinks {
   val document = Jsoup.parse(html, url)

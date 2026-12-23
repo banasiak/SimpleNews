@@ -106,6 +106,14 @@ class the ViewModels and the worker use to reach feeds and articles.
   seconds was marked too slow after 13 seconds frozen. A slice that expires during a freeze ends
   when the app wakes, so a freeze costs one slice at most. CPU time would leave the freeze out
   exactly, but RSS-Parser picks its own threads, and the process's total includes the other parses.
+- **Every jsoup parse is inside `attempt`** (`plainSummary`, and `pageLinks` in `feed/SitePage.kt`).
+  jsoup throws on some malformed markup. In an article, that stopped every refresh, so a bad article
+  is saved without its summary, and a bad page counts as one without links. Anyone who can post HTML
+  into a feed can send such markup, not only the feed's owner.
+- **One feed's unexpected error is caught for that feed alone** (`mapConcurrently` in
+  `FeedRepository`), in a refresh and in the logo search. Without it, the error cancelled every
+  other feed's fetch, and the same feed did it again at every refresh. The failed feed keeps its
+  last status, and the error is only logged. An `OutOfMemoryError` isn't caught.
 - **The HTTP client takes extra interceptors from an `@ExtraInterceptors` set,** which is empty in
   the app. Only the store's screenshot copy adds one, `DemoDates` in `store/screenshot-copy/src`,
   which moves the blog's newest posts onto yesterday and today. That code isn't compiled by the

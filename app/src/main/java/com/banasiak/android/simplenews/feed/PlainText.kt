@@ -1,5 +1,6 @@
 package com.banasiak.android.simplenews.feed
 
+import com.banasiak.android.simplenews.common.attempt
 import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 
@@ -26,13 +27,15 @@ fun plainTitle(text: String?): String =
     .trim()
     .take(MAX_TITLE)
 
-/** Returns the start of an article's HTML as plain text, or null if it has no text. */
+/**
+ * Returns the start of an article's HTML as plain text, or null if it has no text or jsoup can't
+ * read it.
+ */
 fun plainSummary(html: String?): String? =
-  Jsoup
-    .parse(html.orEmpty().take(MAX_HTML))
-    .text()
-    .replace(SPACES, " ")
-    .trim()
-    .replace(WORDPRESS_FOOTER, "")
-    .take(MAX_SUMMARY)
-    .ifEmpty { null }
+  // jsoup throws on some malformed markup
+  attempt { Jsoup.parse(html.orEmpty().take(MAX_HTML)).text() }
+    ?.replace(SPACES, " ")
+    ?.trim()
+    ?.replace(WORDPRESS_FOOTER, "")
+    ?.take(MAX_SUMMARY)
+    ?.ifEmpty { null }
