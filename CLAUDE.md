@@ -24,14 +24,19 @@ Notes for coding agents. The README describes what the app does and how to build
 ## Architecture
 
 The app follows the `android-house-style` skill: one package per screen (`main/`, `settings/`,
-`feeds/`), each with a `*State.kt`, a ViewModel and a Screen/View pair. `FeedRepository` is the only
-class the ViewModels and the worker use to reach feeds and articles.
+`feeds/`), each with a `*State.kt`, a ViewModel and a Screen/View pair. `feed/`, not to be confused
+with `feeds/`, fetches and parses feeds and web pages. `data/` has the databases, the settings and
+`FeedRepository`, which is the only class the ViewModels and the worker use to reach feeds and
+articles. `opml/` reads and writes OPML, and `work/` runs the background updates.
 
 - **There are two databases because only one is backed up.** `feeds.db` holds the subscriptions.
   `articles.db` holds articles, read marks and each feed's `FetchState`. If a backup restored an
   ETag without the articles, the server would answer "not modified" and the list would stay empty.
   So nothing that describes a past fetch belongs in `feeds.db`.
 - **`feeds.db` doesn't use a write-ahead log,** because the backup rules name that one file.
+- **Backups hold only `feeds.db` and the settings file.** `backup_rules.xml` covers Android 11 and
+  lower, and `data_extraction_rules.xml` covers later versions, so change both together. A cloud
+  backup needs end-to-end encryption.
 - **A refresh saves a feed's articles before its ETag.** In the other order, a crash between the two
   would lose the articles.
 - **A refresh checks that a feed's address is still the one it fetched before saving anything**
@@ -61,7 +66,8 @@ class the ViewModels and the worker use to reach feeds and articles.
   client. Feed and image addresses are upgraded to HTTPS in `common/WebUrl.kt`.
 - **Downloads have size limits.** `FeedFetcher` stops feeds and web pages at 10 MB. Coil's copy of
   the client adds `SizeLimit` through `limitSize`, which stops an image at 5 MB, so a hostile feed
-  can't make the phone download a huge file. Both limits count the bytes after decompression. The
+  can't make the phone download a huge file. Both limits count the bytes after decompression. An
+  imported OPML file stops at 2 MB (`UriDocumentStore`) and 5,000 feeds (`FeedsViewModel`). The
   image limit also refuses a compressed image whose declared size is already over 5 MB. An image
   with no declared size can still cost up to 5 MB each time it's shown, because Coil doesn't
   remember failures.
@@ -106,14 +112,15 @@ class the ViewModels and the worker use to reach feeds and articles.
   seconds was marked too slow after 13 seconds frozen. A slice that expires during a freeze ends
   when the app wakes, so a freeze costs one slice at most. CPU time would leave the freeze out
   exactly, but RSS-Parser picks its own threads, and the process's total includes the other parses.
-- **Every jsoup parse is inside `attempt`** (`plainSummary`, and `pageLinks` in `feed/SitePage.kt`).
-  jsoup throws on some malformed markup. In an article, that stopped every refresh, so a bad article
-  is saved without its summary, and a bad page counts as one without links. Anyone who can post HTML
-  into a feed can send such markup, not only the feed's owner.
+- **Every jsoup parse is inside `attempt`** (`plainSummary`, `pageLinks` in `feed/SitePage.kt`, and
+  `read` in `FeedsViewModel`, which calls `parseOpml`). jsoup throws on some malformed markup. In an
+  article, that stopped every refresh, so a bad article is saved without its summary, and a bad page
+  counts as one without links. Anyone who can post HTML into a feed can send such markup, not only
+  the feed's owner.
 - **One feed's unexpected error is caught for that feed alone** (`mapConcurrently` in
   `FeedRepository`), in a refresh and in the logo search. Without it, the error cancelled every
   other feed's fetch, and the same feed did it again at every refresh. The failed feed keeps its
-  last status, and the error is only logged. An `OutOfMemoryError` isn't caught.
+  last status, and the error is logged only in a debug build. An `OutOfMemoryError` isn't caught.
 - **The HTTP client's first interceptor turns any unexpected exception into an `IOException`**
   (`provideHttpClient` in `AppModule`). OkHttp throws something other than an `IOException` for some
   responses. On an async call it then throws that again on its own thread, where nothing can catch
@@ -149,15 +156,18 @@ class the ViewModels and the worker use to reach feeds and articles.
   a `file://` one could name the app's own private files. A path pattern is ignored unless the
   filter also names a host, which is how the Google app's filter for 3D models matches any unknown
   file. A plain-text share's attachment is ignored, so a link shared with a picture still opens "Add
-  a feed".
-  The dialog shows at once, saying "Reading the file…", because a slow provider otherwise left an
-  invisible screen taking every tap. Import is enabled 0.7 seconds after the question appears, so
-  taps already landing on the screen can't answer it, and the dialog stays up while the feeds are
-  added. `FeedsViewModel` sends its effects through a buffered `Channel`, unlike the other
-  ViewModels' `SharedFlow`, because an outcome sent during a rotation was dropped and the invisible
-  screen stayed open. `parseOpml` stops one feed past the import limit, skips duplicates as it goes,
-  and cleans each folder's name once, because a small file with one long folder name kept a
-  processor busy for minutes.
+  a feed". The dialog shows at once, saying "Reading the file…", because a slow provider otherwise
+  left an invisible screen taking every tap. Import is enabled 0.7 seconds after the question
+  appears, so taps that stop by then can't answer it. Steady tapping past that still can. The dialog
+  stays up while the feeds are added. `parseOpml` stops one feed past the import limit, skips
+  duplicates as it goes, and cleans each folder's name once. Before that, a 64 KB file with one long
+  folder name took 7 seconds on a Pixel 9a, and the time grew with the size.
+- **`FeedsViewModel` sends its effects through a buffered `Channel`,** where the other ViewModels
+  use a `SharedFlow`. A shared flow drops an effect that no screen is collecting, so an import's
+  outcome sent during a rotation was lost, and the invisible import screen stayed open. A smaller
+  gap is left (CR-37): an effect is lost if the screen is torn down after its collector takes it and
+  before it acts. That was seen only on the JVM, and the owner left it. `MainViewModel` can still
+  drop `ShowRefreshFailed` the same way, because a refresh can end during a rotation.
 - **Local network addresses are allowed on purpose.** A feed, a shared link or an image in a feed
   can name a host on the phone's own network, such as `192.168.1.1` or a `.local` name, and the app
   will fetch it over HTTPS. The owner decided that isn't an issue, so a security audit shouldn't
@@ -228,14 +238,27 @@ Found by running the parser over a real list of feeds. Each has a unit test:
 
 ## Testing
 
-- `feedDatabase()` and `articleDatabase()` in the tests run real SQLite in memory. The DAOs use
+- `feedDatabase()` and `articleDatabase()` in the tests run real SQLite in memory. `ArticleDao` uses
   `@Insert(REPLACE)` rather than `@Upsert`, because `@Upsert` reads the message of an Android
   exception that the unit tests' stub `android.jar` leaves empty.
+- `ArticleDatabaseMigrationTests` builds an old `articles.db` by hand from its schema in
+  `app/schemas/`, then opens it with Room. Add a case there with each new migration.
+- There are no Compose or on-device tests, so check a change to a screen or an intent on a phone.
 - `app/src/test/resources/feeds.opml` is a Capy Reader export with the personal details removed.
   Keep names, dates and private feed addresses out of it.
 - `parseOpml` ignores the case of attribute names, so a round trip through it can't show that an
   export is valid. Check exports with a strict XML parser.
 - kxml2 is a test dependency only. It supplies the `XmlPullParser` that Android has built in.
+
+## Releases
+
+- A release is a commit of its own, "Release version N". It bumps `versionCode` in
+  `app/build.gradle.kts`, which the version name follows, and rewrites `store/release_notes.xml`.
+  Run `python3 -I store/scripts/check.py` on the notes.
+- The owner builds and signs the bundle in Android Studio and uploads it to Google Play. Don't add
+  signing to the build. The release commit gets an annotated tag, such as `v3`.
+- The screenshots in `store/` are from version 2. Retake them for version 4, as the owner decided.
+  Settings has changed since.
 
 ## Security audit
 
@@ -244,9 +267,10 @@ commit of its own whose message gives the details. A first round of fixes refuse
 before parsing, and read website pages with a link scanner of its own. Checks of that round found
 SR-9 to CR-19, mostly ways past those checks, so the owner had them replaced with a time limit on
 each feed, and website pages read only to the end of their head, except on YouTube. Later rounds
-found two crashes that version 2 has too, each fixed in a commit of its own: one article jsoup
-can't read stopped every refresh (SR-26), and an unexpected error inside OkHttp ended the app, from
-a picture at every launch (SR-28). Still open:
+found two crashes that version 2 has too, each fixed in version 3 in a commit of its own: one
+article jsoup can't read stopped every refresh (SR-26), and an unexpected error inside OkHttp ended
+the app, from a picture at every launch (SR-28). Opening OPML files from other apps came after
+version 3 and had an audit of its own. Its findings are fixed, except SR-36 and CR-37. Still open:
 
 - RSS-Parser runs slow regular expressions over text from the feed. The time limit stops a refresh
   from waiting on them, but the parse it gives up on keeps a processor busy until it ends, once a
@@ -256,19 +280,19 @@ a picture at every launch (SR-28). Still open:
 - SR-13: several hostile feeds at once can still run the app out of memory, because up to six
   downloads of up to 10 MB wait in memory for their turn to parse. On the JVM with a 256 MB heap,
   six 10 MB floods failed and three passed. It needs one person to control several of the user's
-  feeds. Holding a parse slot from download through parse would fix it, but would cut a refresh to
+  feeds. Holding a parse slot from download through parse should fix it, but would cut a refresh to
   two feeds at a time, so the owner left it. A parse past its time limit also gives up its slot
   while it still holds its memory.
 - SR-27: another app on the phone can still run the app out of memory, by sharing a link to a slow
   feed over and over. The one-day wait covers only subscribed feeds, so each share leaves another
-  parse running past its time limit, and the 15th share ran the app out of memory on a Pixel 9a.
-  It needs a hostile app on the phone, so the owner left it. Refusing a lookup while two such
-  parses are still running would fix it.
-- SR-36: another app on the phone can block or crash Simple News by opening many slow or large
-  files at once. 64 stalled files used up every IO thread, and three 10 MB files at once ran the
-  app out of memory, before an import was capped at 2 MB. Like SR-27, it needs a hostile app on the
-  phone, so the owner left it. Reading one file at a time, with a time limit that closes a stalled
-  stream, would fix it.
+  parse running past its time limit, and the 15th share ran the app out of memory on a Pixel 9a. It
+  needs a hostile app on the phone, so the owner left it. Refusing a lookup while two such parses
+  are still running should fix it, which is untested.
+- SR-36: another app on the phone can block or crash Simple News by opening many slow or large files
+  at once. 64 stalled files used up every IO thread, and three 10 MB files at once ran the app out
+  of memory, before an import was capped at 2 MB. Like SR-27, it needs a hostile app on the phone,
+  so the owner left it. Reading one file at a time, with a time limit that closes a stalled stream,
+  should fix it, which is untested.
 - SR-7: the only known advisories were in build tools, and none ships in the app. Check again at
   the next plugin bump.
 - SR-8: the repository has no `SECURITY.md`, and GitHub's private vulnerability reporting is off.
